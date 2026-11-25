@@ -8,32 +8,90 @@
     body { font-family: Arial, sans-serif; margin: 0; padding: 20px; background: #f4f6fb; }
     h1 { margin-top: 0; }
     #board {
-      min-height: 400px;
+      position: relative;
+      height: 600px;
+      overflow: hidden;
       background: white;
       border: 2px dashed #b8c0d4;
       border-radius: 12px;
-      padding: 16px;
       margin-top: 16px;
     }
-    #board img { max-width: 300px; border-radius: 8px; margin: 8px; }
+    .card {
+      position: absolute;
+      width: 250px;
+      cursor: grab;
+      background: white;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+      touch-action: none;
+      user-select: none;
+    }
+    .card img {
+      width: 100%;
+      display: block;
+      border-radius: 8px;
+      pointer-events: none;
+    }
   </style>
 </head>
 <body>
   <h1>Study Board</h1>
-  <input type="file" id="imageInput" accept="image/*">
+  <input type="file" id="imageInput" accept="image/*" multiple>
   <div id="board"></div>
 
   <script>
     const input = document.getElementById("imageInput");
     const board = document.getElementById("board");
+    let topLayer = 1;
+    let count = 0;
 
     input.addEventListener("change", function () {
-      const file = input.files[0];
-      if (!file) return;
+      for (const file of input.files) {
+        addCard(file);
+      }
+      input.value = ""; // lets you pick the same file again later
+    });
+
+    function addCard(file) {
+      const card = document.createElement("div");
+      card.className = "card";
+
+      // stagger new cards so they don't land on top of each other
+      card.style.left = 20 + (count % 5) * 40 + "px";
+      card.style.top = 20 + (count % 5) * 40 + "px";
+      count++;
+
       const img = document.createElement("img");
       img.src = URL.createObjectURL(file);
-      board.appendChild(img);
-    });
+      card.appendChild(img);
+      board.appendChild(card);
+
+      makeDraggable(card);
+    }
+
+    function makeDraggable(card) {
+      let offsetX = 0;
+      let offsetY = 0;
+
+      card.addEventListener("pointerdown", function (e) {
+        offsetX = e.clientX - card.offsetLeft;
+        offsetY = e.clientY - card.offsetTop;
+        card.setPointerCapture(e.pointerId);
+        card.style.zIndex = ++topLayer; // bring to front
+        card.style.cursor = "grabbing";
+      });
+
+      card.addEventListener("pointermove", function (e) {
+        if (!card.hasPointerCapture(e.pointerId)) return;
+        card.style.left = e.clientX - offsetX + "px";
+        card.style.top = e.clientY - offsetY + "px";
+      });
+
+      card.addEventListener("pointerup", function (e) {
+        card.releasePointerCapture(e.pointerId);
+        card.style.cursor = "grab";
+      });
+    }
   </script>
 </body>
 </html>
