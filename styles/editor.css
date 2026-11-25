@@ -1,0 +1,267 @@
+body { font-family: Arial, sans-serif; margin: 0; padding: 20px; background: #f4f6fb; }
+h1 { margin-top: 0; }
+.back-link {
+  display: inline-block;
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: #4f5fd1;
+  text-decoration: none;
+}
+.back-link:hover { text-decoration: underline; }
+.toolbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.project-bar { margin-top: 10px; }
+.hint { margin: 8px 0 0; font-size: 13px; color: #666; }
+#saveStatus, #sizeLabel { font-size: 13px; color: #666; }
+#sizeLabel { margin-left: auto; }
+#addTopicBtn {
+  padding: 8px 14px;
+  border: none;
+  border-radius: 8px;
+  background: #4f5fd1;
+  color: white;
+  font-size: 14px;
+  cursor: pointer;
+}
+#addTopicBtn:hover { background: #3f4ec0; }
+.zoom-group { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.tool-btn {
+  padding: 6px 10px;
+  border: 1px solid #c5cbe0;
+  border-radius: 8px;
+  background: white;
+  font-size: 14px;
+  cursor: pointer;
+}
+.tool-btn:hover { background: #eef0fa; }
+#zoomLabel { min-width: 44px; text-align: center; font-size: 14px; }
+
+#board {
+  position: relative;
+  height: 650px;
+  min-height: 300px;
+  resize: vertical; /* drag the bottom-right corner to make the board taller */
+  overflow: hidden;
+  background-color: white;
+  background-image: radial-gradient(#d3d8ea 1.2px, transparent 1.2px);
+  background-size: 24px 24px;
+  border: 2px dashed #b8c0d4;
+  border-radius: 12px;
+  margin-top: 12px;
+  cursor: grab;
+  touch-action: none;
+}
+#board.panning { cursor: grabbing; }
+
+/* everything on the board lives inside the world, which is what zooms and pans */
+#world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+#lines {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.card {
+  position: absolute;
+  z-index: 1;
+  width: 250px;
+  cursor: grab;
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* ---------- image cards: the notes can sit bottom, top, left or right ---------- */
+.image-card { display: flex; }
+.pos-bottom { flex-direction: column; }
+.pos-top { flex-direction: column-reverse; }
+.pos-right { flex-direction: row; }
+.pos-left { flex-direction: row-reverse; }
+
+.main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+.pos-bottom .main, .pos-top .main { flex: 0 0 auto; }
+.pos-left .main, .pos-right .main { flex: 1 1 0; }
+
+.main img {
+  width: 100%;
+  display: block;
+  pointer-events: none;
+}
+.controls {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: #fafbff;
+  border-top: 1px solid #eee;
+}
+.controls select {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 5px 4px;
+  border: 1px solid #dde1ef;
+  border-radius: 6px;
+  background: white;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.notes {
+  padding: 10px;
+  min-height: 60px;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap; /* keeps line breaks when a saved board is reopened */
+  font-size: 14px;
+  line-height: 1.4;
+  color: #222;
+  text-align: left;
+  outline: none;
+  cursor: text;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.notes:empty::before {
+  content: attr(data-placeholder);
+  color: #999;
+}
+.notes:focus { background: #f7f8ff; }
+.pos-left .notes, .pos-right .notes { flex: 0 0 38%; }
+
+/* rounded corners and a thin divider for each layout */
+.pos-bottom .main  { border-radius: 8px 8px 0 0; }
+.pos-bottom .notes { border-radius: 0 0 8px 8px; border-top: 1px solid #eee; }
+.pos-top .main     { border-radius: 0 0 8px 8px; }
+.pos-top .notes    { border-radius: 8px 8px 0 0; border-bottom: 1px solid #eee; }
+.pos-right .main   { border-radius: 8px 0 0 8px; }
+.pos-right .notes  { border-radius: 0 8px 8px 0; border-left: 1px solid #eee; }
+.pos-left .main    { border-radius: 0 8px 8px 0; }
+.pos-left .notes   { border-radius: 8px 0 0 8px; border-right: 1px solid #eee; }
+
+/* ---------- topic boxes ---------- */
+.topic {
+  width: 200px;
+  padding: 12px;
+  box-sizing: border-box;
+  text-align: center;
+  font-weight: bold;
+  font-size: 20px;
+  border-radius: 14px;
+}
+.topic-text {
+  padding: 8px;
+  outline: none;
+  cursor: text;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.topic-text:empty::before {
+  content: attr(data-placeholder);
+  opacity: 0.65;
+}
+.color-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: normal;
+  cursor: pointer;
+}
+.color-row input {
+  width: 28px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+.link-select {
+  width: 100%;
+  margin-top: 8px;
+  padding: 4px;
+  border: none;
+  border-radius: 6px;
+  background: white;
+  color: #222;
+  font-size: 12px;
+  cursor: pointer;
+}
+.add-child-btn {
+  position: absolute;
+  right: -13px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid #c5cbe0;
+  border-radius: 50%;
+  background: white;
+  color: #333;
+  font-size: 18px;
+  line-height: 22px;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  z-index: 2;
+}
+.add-child-btn:hover { background: #eef0fa; }
+
+.resize-handle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 18px;
+  height: 18px;
+  color: #8a93b8;
+  cursor: nwse-resize;
+  touch-action: none;
+  border-radius: 0 0 8px 0;
+  background: linear-gradient(135deg,
+    transparent 50%, currentColor 50%, currentColor 58%, transparent 58%,
+    transparent 72%, currentColor 72%, currentColor 80%, transparent 80%);
+}
+/* on a topic box the grip matches the text colour so it shows on any background */
+.topic .resize-handle {
+  color: inherit;
+  opacity: 0.75;
+  border-radius: 0 0 14px 0;
+}
+
+.delete-btn {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: #d64545;
+  color: white;
+  font-size: 14px;
+  line-height: 22px;
+  cursor: pointer;
+  z-index: 2;
+}
+.delete-btn:hover { background: #b33232; }
