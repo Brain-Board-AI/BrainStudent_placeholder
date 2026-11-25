@@ -37,10 +37,24 @@
       <button id="openFileBtn" class="tool-btn" title="Open a board file you saved earlier">Open project</button>
       <button id="newBoardBtn" class="tool-btn" title="Clear the board and start again">New board</button>
       <input type="file" id="openInput" accept=".json,application/json" hidden>
+      <input type="file" id="replaceInput" accept="image/*" hidden>
       <span id="saveStatus">Starting...</span>
+      <div class="format-bar disabled" id="formatBar" role="toolbar" aria-label="Text formatting">
+        <span class="format-label" id="formatLabel">Click a text box to style it</span>
+        <select id="fontSelect" title="Font" aria-label="Font" disabled>
+          <option value="sans">Sans</option>
+          <option value="serif">Serif</option>
+          <option value="mono">Mono</option>
+        </select>
+        <button id="sizeDownBtn" class="tool-btn" title="Smaller" disabled>−</button>
+        <input id="sizeInput" type="number" min="8" max="96" value="14" title="Font size" aria-label="Font size" disabled>
+        <button id="sizeUpBtn" class="tool-btn" title="Bigger" disabled>+</button>
+        <button id="boldBtn" class="tool-btn" title="Bold (Command + B)" aria-pressed="false" disabled><b>B</b></button>
+        <button id="italicBtn" class="tool-btn" title="Italic (Command + I)" aria-pressed="false" disabled><i>I</i></button>
+      </div>
       <span id="sizeLabel"></span>
     </div>
-    <p class="hint">Your board saves automatically in this browser. Use Save project to keep a copy as a file. Drag the empty background to move around, pinch or hold Command and scroll to zoom, and click the + on a topic to branch off it.</p>
+    <p class="hint">Your board saves automatically in this browser. Use Save project to keep a copy as a file. Drag the empty background to move around, pinch or hold Command and scroll to zoom, and click the + on a topic to branch off it. Click inside a topic or notes box to change its font, size, bold and italics. Hover an image to swap it with Replace.</p>
 
     <div id="board">
       <div id="world">

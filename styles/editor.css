@@ -33,7 +33,42 @@ h1 { margin-top: 0; }
   cursor: pointer;
 }
 .tool-btn:hover { background: #eef0fa; }
+.tool-btn:disabled { cursor: default; }
+.tool-btn:disabled:hover { background: white; }
+.tool-btn.on { background: #4f5fd1; color: white; border-color: #4f5fd1; }
+.tool-btn.on:hover { background: #3f4ec0; }
 #zoomLabel { min-width: 44px; text-align: center; font-size: 14px; }
+
+/* ---------- text styling bar ---------- */
+.format-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 1px solid #dde1ef;
+  border-radius: 10px;
+  background: #fafbff;
+  transition: opacity 0.15s;
+}
+.format-bar.disabled { opacity: 0.55; }
+.format-label { min-width: 120px; font-size: 12px; color: #666; }
+.format-bar select {
+  padding: 5px 4px;
+  border: 1px solid #c5cbe0;
+  border-radius: 6px;
+  background: white;
+  font-size: 13px;
+  cursor: pointer;
+}
+.format-bar select:disabled { cursor: default; }
+#sizeInput {
+  width: 48px;
+  padding: 5px 4px;
+  border: 1px solid #c5cbe0;
+  border-radius: 6px;
+  font-size: 13px;
+  text-align: center;
+}
 
 #board {
   position: relative;
@@ -93,6 +128,7 @@ h1 { margin-top: 0; }
 .pos-left { flex-direction: row-reverse; }
 
 .main {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -106,6 +142,31 @@ h1 { margin-top: 0; }
   display: block;
   pointer-events: none;
 }
+
+/* the Replace button appears on the image when you hover over the card */
+.replace-btn {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 1;
+  padding: 4px 9px;
+  border: none;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #333;
+  font-size: 12px;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.image-card:hover .replace-btn,
+.replace-btn:focus-visible { opacity: 1; }
+.replace-btn:hover { background: white; color: #4f5fd1; }
+@media (hover: none) {
+  .replace-btn { opacity: 1; }
+}
+
 .controls {
   display: flex;
   gap: 4px;
@@ -145,6 +206,7 @@ h1 { margin-top: 0; }
   color: #999;
 }
 .notes:focus { background: #f7f8ff; }
+.notes.fmt-active { box-shadow: inset 0 0 0 2px #4f5fd1; }
 .pos-left .notes, .pos-right .notes { flex: 0 0 38%; }
 
 /* rounded corners and a thin divider for each layout */
@@ -177,6 +239,11 @@ h1 { margin-top: 0; }
 .topic-text:empty::before {
   content: attr(data-placeholder);
   opacity: 0.65;
+}
+/* a light-and-dark ring, so you can see which box you are styling on any colour */
+.topic-text.fmt-active {
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85), 0 0 0 4px rgba(0, 0, 0, 0.3);
 }
 .color-row {
   display: flex;

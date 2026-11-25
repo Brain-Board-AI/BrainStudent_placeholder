@@ -5,6 +5,7 @@ const editorApp = document.getElementById("editorApp");
 const notFound = document.getElementById("notFound");
 const projectNameInput = document.getElementById("projectName");
 const input = document.getElementById("imageInput");
+const replaceInput = document.getElementById("replaceInput");
 const addTopicBtn = document.getElementById("addTopicBtn");
 const board = document.getElementById("board");
 const world = document.getElementById("world");
@@ -13,6 +14,16 @@ const zoomLabel = document.getElementById("zoomLabel");
 const saveStatus = document.getElementById("saveStatus");
 const sizeLabel = document.getElementById("sizeLabel");
 const openInput = document.getElementById("openInput");
+
+// the text styling bar
+const formatBar = document.getElementById("formatBar");
+const formatLabel = document.getElementById("formatLabel");
+const fontSelect = document.getElementById("fontSelect");
+const sizeInput = document.getElementById("sizeInput");
+const sizeDownBtn = document.getElementById("sizeDownBtn");
+const sizeUpBtn = document.getElementById("sizeUpBtn");
+const boldBtn = document.getElementById("boldBtn");
+const italicBtn = document.getElementById("italicBtn");
 
 const palette = ["#4f5fd1", "#d14f6b", "#2f9e6e", "#e08a1e", "#8a4fd1", "#1f8fb8"];
 const MIN_ZOOM = 0.2;
@@ -23,6 +34,18 @@ const POSITIONS = ["bottom", "top", "left", "right"];
 const DEFAULT_NAME = "Untitled project";
 const THUMB_W = 480;           // size of the preview picture shown on the dashboard
 const THUMB_H = 300;
+
+// the three fonts on offer. These are on every Mac and Windows computer, so nothing needs downloading.
+const FONTS = {
+  sans:  { css: "Arial, Helvetica, sans-serif" },
+  serif: { css: "Georgia, \"Times New Roman\", serif" },
+  mono:  { css: "\"Courier New\", Courier, monospace" }
+};
+const FONT_KEYS = Object.keys(FONTS);
+const MIN_TEXT = 8;
+const MAX_TEXT = 96;
+const TOPIC_DEFAULT = { font: "sans", size: 20, bold: true, italic: false };
+const NOTES_DEFAULT = { font: "sans", size: 14, bold: false, italic: false };
 
 let zoom = 1;
 let panX = 0;
@@ -40,6 +63,8 @@ let saveTimer = null;
 let nameTimer = null;
 let thumbVersion = 0;     // lets an older preview be thrown away if a newer one is on the way
 let lastThumbSig = null;  // what the last preview was drawn from, so we skip redrawing when nothing changed
+let replaceTarget = null; // the image card whose picture is being swapped
+let activeEl = null;      // the topic or notes box the text styling bar is currently styling
 const topics = [];
 const cards = [];
 
@@ -113,7 +138,7 @@ function buildLayout() {
         left: t.el.offsetLeft,
         top: t.el.offsetTop,
         width: t.el.offsetWidth,
-        fontSize: parseFloat(t.el.style.fontSize) || 20,
+        fmt: copyFmt(t.fmt),
         z: Number(t.el.style.zIndex) || 1
       };
     }),
@@ -126,6 +151,7 @@ function buildLayout() {
         top: c.el.offsetTop,
         width: c.el.offsetWidth,
         notes: c.notesEl.innerText,
+        fmt: copyFmt(c.fmt),
         z: Number(c.el.style.zIndex) || 1
       };
     })
@@ -284,12 +310,12 @@ async function buildThumbnail() {
 
     const label = topic.textEl.textContent.trim();
     if (label) {
-      const fontSize = parseFloat(el.style.fontSize) || 20;
+      const f = topic.fmt;
       ctx.fillStyle = textColorFor(topic.color);
-      ctx.font = "bold " + fontSize + "px Arial, sans-serif";
+      ctx.font = (f.italic ? "italic " : "") + (f.bold ? "bold " : "") + f.size + "px " + FONTS[f.font].css;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(label, x + w / 2, y + 20 + fontSize * 0.6, w - 24);
+      ctx.fillText(label, x + w / 2, y + 20 + f.size * 0.6, w - 24);
     }
   }
 
@@ -354,6 +380,172 @@ function fileSafe(name) {
   return (name || "").trim().replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, "").toLowerCase() || "study-board";
 }
 
+// ---------- text styling (font, size, bold, italic) ----------
+
+function copyFmt(f) {
+  return { font: f.font, size: f.size, bold: f.bold, italic: f.italic };
+}
+
+// turns saved styling into something safe to use, filling in defaults for anything missing
+function cleanFmt(raw, defaults) {
+  raw = raw && typeof raw === "object" ? raw : {};
+  return {
+    font: FONT_KEYS.indexOf(raw.font) >= 0 ? raw.font : defaults.font,
+    size: clamp(Math.round(num(raw.size, defaults.size)), MIN_TEXT, MAX_TEXT),
+    bold: typeof raw.bold === "boolean" ? raw.bold : defaults.bold,
+    italic: typeof raw.italic === "boolean" ? raw.italic : defaults.italic
+  };
+}
+
+function applyFormat(el) {
+  const f = el.fmt;
+  el.style.fontFamily = FONTS[f.font].css;
+  el.style.fontSize = f.size + "px";
+  el.style.fontWeight = f.bold ? "bold" : "normal";
+  el.style.fontStyle = f.italic ? "italic" : "normal";
+}
+
+function setToolbarEnabled(on) {
+  formatBar.classList.toggle("disabled", !on);
+  const controls = [fontSelect, sizeInput, sizeDownBtn, sizeUpBtn, boldBtn, italicBtn];
+  for (const control of controls) control.disabled = !on;
+}
+
+// makes the bar show the styling of whichever box is active
+function syncToolbar() {
+  if (!activeEl) {
+    formatLabel.textContent = "Click a text box to style it";
+    setToolbarEnabled(false);
+    boldBtn.classList.remove("on");
+    italicBtn.classList.remove("on");
+    boldBtn.setAttribute("aria-pressed", "false");
+    italicBtn.setAttribute("aria-pressed", "false");
+    return;
+  }
+  const f = activeEl.fmt;
+  formatLabel.textContent = activeEl.fmtKind === "topic" ? "Styling: topic" : "Styling: notes";
+  setToolbarEnabled(true);
+  fontSelect.value = f.font;
+  sizeInput.value = f.size;
+  boldBtn.classList.toggle("on", f.bold);
+  italicBtn.classList.toggle("on", f.italic);
+  boldBtn.setAttribute("aria-pressed", String(f.bold));
+  italicBtn.setAttribute("aria-pressed", String(f.italic));
+}
+
+function setActive(el) {
+  if (activeEl === el) return;
+  if (activeEl) activeEl.classList.remove("fmt-active");
+  activeEl = el;
+  if (el) el.classList.add("fmt-active");
+  syncToolbar();
+}
+
+function refocusActive() {
+  if (activeEl) activeEl.focus({ preventScroll: true });
+}
+
+// changes the active box's styling, then redraws, saves and updates the bar
+function changeFormat(change) {
+  if (!activeEl) return;
+  change(activeEl.fmt);
+  applyFormat(activeEl);
+  syncToolbar();
+  updateLines();
+  scheduleSave();
+}
+
+// connects a topic or notes box to the styling bar
+function setupTextBox(el, fmt, kind) {
+  el.fmt = fmt;
+  el.fmtKind = kind;
+  applyFormat(el);
+
+  // paste as plain text, so text copied from a website or document can't bring its own fonts along
+  el.addEventListener("paste", function (e) {
+    e.preventDefault();
+    const text = (e.clipboardData || window.clipboardData).getData("text/plain");
+    document.execCommand("insertText", false, text);
+  });
+
+  // Command + B and Command + I style the whole box, the same as the buttons
+  el.addEventListener("keydown", function (e) {
+    if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+    const key = e.key.toLowerCase();
+    if (key !== "b" && key !== "i") return;
+    e.preventDefault();
+    setActive(el);
+    changeFormat(function (f) {
+      if (key === "b") f.bold = !f.bold;
+      else f.italic = !f.italic;
+    });
+  });
+}
+
+// whichever text box you click into becomes the one the bar styles
+world.addEventListener("focusin", function (e) {
+  const el = e.target.closest ? e.target.closest(".topic-text, .notes") : null;
+  if (el && el.fmt) setActive(el);
+});
+
+// clicking away from both the text boxes and the bar switches the bar off
+function leavingFormatting(e) {
+  const next = e.relatedTarget;
+  if (next && next.closest && (next.closest("#formatBar") || next.closest(".topic-text, .notes"))) return;
+  setActive(null);
+}
+world.addEventListener("focusout", leavingFormatting);
+formatBar.addEventListener("focusout", leavingFormatting);
+
+// clicking the bar's buttons shouldn't pull focus out of the text box you're styling
+formatBar.addEventListener("mousedown", function (e) {
+  if (!e.target.closest("select, input")) e.preventDefault();
+});
+
+fontSelect.addEventListener("change", function () {
+  const key = fontSelect.value;
+  changeFormat(function (f) { if (FONT_KEYS.indexOf(key) >= 0) f.font = key; });
+  refocusActive();
+});
+sizeDownBtn.addEventListener("click", function () {
+  changeFormat(function (f) { f.size = clamp(f.size - 2, MIN_TEXT, MAX_TEXT); });
+});
+sizeUpBtn.addEventListener("click", function () {
+  changeFormat(function (f) { f.size = clamp(f.size + 2, MIN_TEXT, MAX_TEXT); });
+});
+boldBtn.addEventListener("click", function () {
+  changeFormat(function (f) { f.bold = !f.bold; });
+});
+italicBtn.addEventListener("click", function () {
+  changeFormat(function (f) { f.italic = !f.italic; });
+});
+
+// typing a size: apply it as soon as it's a sensible number, and tidy up when you finish
+sizeInput.addEventListener("input", function () {
+  if (!activeEl) return;
+  const n = Math.round(Number(sizeInput.value));
+  if (!Number.isFinite(n) || n < MIN_TEXT || n > MAX_TEXT) return;
+  activeEl.fmt.size = n;
+  applyFormat(activeEl);
+  updateLines();
+  scheduleSave();
+});
+sizeInput.addEventListener("change", function () {
+  if (!activeEl) return;
+  const n = Math.round(Number(sizeInput.value));
+  activeEl.fmt.size = clamp(Number.isFinite(n) ? n : activeEl.fmt.size, MIN_TEXT, MAX_TEXT);
+  applyFormat(activeEl);
+  syncToolbar();
+  updateLines();
+  scheduleSave();
+});
+sizeInput.addEventListener("keydown", function (e) {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    refocusActive();
+  }
+});
+
 // ---------- reading saved data safely ----------
 
 function num(value, fallback) {
@@ -374,7 +566,8 @@ function cleanTopic(s) {
     left: num(s.left, 0),
     top: num(s.top, 0),
     width: clamp(num(s.width, 200), 120, 600),
-    fontSize: clamp(num(s.fontSize, 20), 12, 48),
+    // older saves stored the text size as "fontSize", so that still works
+    fmt: cleanFmt(Object.assign({ size: s.fontSize }, s.fmt), TOPIC_DEFAULT),
     z: num(s.z, 1)
   };
 }
@@ -388,6 +581,7 @@ function cleanCard(s) {
     top: num(s.top, 0),
     width: clamp(num(s.width, 250), 120, 900),
     notes: String(s.notes || ""),
+    fmt: cleanFmt(s.fmt, NOTES_DEFAULT),
     z: num(s.z, 1)
   };
 }
@@ -411,6 +605,7 @@ function clearBoard() {
   topicCount = 0;
   cardCount = 0;
   topLayer = 1;
+  setActive(null);
 }
 
 // rebuilds a board from saved layout data plus a lookup of images by card id
@@ -643,6 +838,39 @@ input.addEventListener("change", async function () {
   }
 });
 
+// swapping an image: pick a new picture and it takes the old one's place, with the notes kept
+replaceInput.addEventListener("change", async function () {
+  const file = replaceInput.files[0];
+  replaceInput.value = "";
+  const target = replaceTarget;
+  replaceTarget = null;
+  if (!file || !target || cards.indexOf(target) < 0) return;
+
+  try {
+    const dataUrl = await downscaleImage(file);
+    if (cards.indexOf(target) < 0) return; // it was deleted while the new picture was loading
+    replaceCardImage(target, dataUrl);
+  } catch (err) {
+    console.error(err);
+    alert("Sorry, I couldn't read \"" + file.name + "\". Try a JPG or PNG.");
+  }
+});
+
+function replaceCardImage(card, dataUrl) {
+  card.dataUrl = dataUrl;
+  card.img.src = dataUrl;
+  lastThumbSig = null; // the layout can look identical, so make sure the dashboard preview redraws
+  if (canSave) {
+    store.setImage(projectId, card.id, dataUrl).catch(function (err) {
+      console.error(err);
+      setStatus("Couldn't autosave this image. Use Save project to keep a copy.");
+    });
+  }
+  updateLines();
+  scheduleSave();
+  updateSizeLabel();
+}
+
 addTopicBtn.addEventListener("click", function () {
   createTopic(null, null);
 });
@@ -692,7 +920,8 @@ function createTopic(parent, saved) {
     color: saved ? saved.color
       : parent ? lighten(parent.color, 0.3)
       : palette[rootCount++ % palette.length],
-    parent: saved ? null : (parent || null)
+    parent: saved ? null : (parent || null),
+    fmt: saved ? saved.fmt : copyFmt(TOPIC_DEFAULT)
   };
 
   const el = document.createElement("div");
@@ -703,6 +932,7 @@ function createTopic(parent, saved) {
   text.contentEditable = "true";
   text.dataset.placeholder = "Type a topic...";
   if (saved && saved.text) text.textContent = saved.text;
+  setupTextBox(text, topic.fmt, "topic");
   text.addEventListener("input", function () {
     if (text.textContent.trim() === "") text.innerHTML = "";
     refreshDropdowns();
@@ -748,7 +978,6 @@ function createTopic(parent, saved) {
     el.style.left = saved.left + "px";
     el.style.top = saved.top + "px";
     el.style.width = saved.width + "px";
-    el.style.fontSize = saved.fontSize + "px";
     el.style.zIndex = saved.z;
   } else if (parent) {
     // branches go to the right of the parent, fanning out above and below as more are added
@@ -779,10 +1008,20 @@ function createTopic(parent, saved) {
 
   world.appendChild(el);
   makeDraggable(el);
-  // resizing a topic box scales its text too
-  makeResizable(el, handle, 120, 600, function (width) {
-    el.style.fontSize = Math.min(48, Math.max(12, 20 * width / 200)) + "px";
-  });
+
+  // resizing a topic box scales its text too, relative to where the drag started
+  let resizeBase = { width: 200, size: topic.fmt.size };
+  makeResizable(el, handle, 120, 600,
+    function (width) {
+      topic.fmt.size = clamp(Math.round(resizeBase.size * width / resizeBase.width), MIN_TEXT, MAX_TEXT);
+      applyFormat(text);
+      if (activeEl === text) syncToolbar();
+    },
+    function (startWidth) {
+      resizeBase = { width: startWidth, size: topic.fmt.size };
+    }
+  );
+
   sizeWatcher.observe(el);
   applyTopicColor(topic);
 
@@ -812,6 +1051,7 @@ function deleteTopic(topic) {
   topic.el.remove();
   topic.line.remove();
   topics.splice(topics.indexOf(topic), 1);
+  if (activeEl && !activeEl.isConnected) setActive(null);
   refreshDropdowns();
   updateLines();
   scheduleSave();
@@ -840,6 +1080,11 @@ function createCard(dataUrl, saved) {
   const img = document.createElement("img");
   img.src = dataUrl;
 
+  const replaceBtn = document.createElement("button");
+  replaceBtn.className = "replace-btn";
+  replaceBtn.textContent = "Replace";
+  replaceBtn.title = "Swap this picture for a different one. Your notes stay.";
+
   const select = document.createElement("select");
   select.title = "Which topic this image belongs to";
 
@@ -861,7 +1106,7 @@ function createCard(dataUrl, saved) {
 
   const main = document.createElement("div");
   main.className = "main";
-  main.append(img, controls);
+  main.append(img, replaceBtn, controls);
 
   const notes = document.createElement("div");
   notes.className = "notes";
@@ -885,8 +1130,16 @@ function createCard(dataUrl, saved) {
     notesEl: notes,
     notesPos: "bottom",
     dataUrl: dataUrl,
+    fmt: saved ? saved.fmt : copyFmt(NOTES_DEFAULT),
     topic: (!saved && topics.length) ? topics[topics.length - 1] : null
   };
+
+  setupTextBox(notes, card.fmt, "notes");
+
+  replaceBtn.addEventListener("click", function () {
+    replaceTarget = card;
+    replaceInput.click();
+  });
 
   card.line = document.createElementNS("http://www.w3.org/2000/svg", "line");
   card.line.setAttribute("stroke-width", "3");
@@ -956,6 +1209,7 @@ function deleteCard(card) {
   card.el.remove();
   card.line.remove();
   cards.splice(cards.indexOf(card), 1);
+  if (activeEl && !activeEl.isConnected) setActive(null);
   if (canSave) {
     store.deleteImage(projectId, card.id).catch(function (err) { console.error(err); });
   }
@@ -1050,13 +1304,15 @@ function makeDraggable(card) {
   });
 }
 
-function makeResizable(card, handle, minWidth, maxWidth, onResize) {
+// onResize runs as the width changes, and onStart runs once when a resize drag begins
+function makeResizable(card, handle, minWidth, maxWidth, onResize, onStart) {
   let startX = 0;
   let startWidth = 0;
 
   handle.addEventListener("pointerdown", function (e) {
     startX = e.clientX;
     startWidth = card.offsetWidth;
+    if (onStart) onStart(startWidth);
     handle.setPointerCapture(e.pointerId);
     card.style.zIndex = ++topLayer;
     e.preventDefault();
@@ -1147,6 +1403,7 @@ function showNotFound() {
 
 async function init() {
   applyView();
+  syncToolbar();
   let needsThumb = false;
 
   try {
