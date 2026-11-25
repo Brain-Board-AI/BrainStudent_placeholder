@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Study Board</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; padding: 20px; background: #f4f6fb; }
+    h1 { margin-top: 0; }
+    #board {
+      min-height: 400px;
+      background: white;
+      border: 2px dashed #b8c0d4;
+      border-radius: 12px;
+      padding: 16px;
+      margin-top: 16px;
+    }
+    #board img { max-width: 300px; border-radius: 8px; margin: 8px; }
+  </style>
+</head>
+<body>
+  <h1>Study Board</h1>
+  <input type="file" id="imageInput" accept="image/*">
+  <div id="board"></div>
+
+  <script>
+    const input = document.getElementById("imageInput");
+    const board = document.getElementById("board");
+
+    input.addEventListener("change", function () {
+      const file = input.files[0];
+      if (!file) return;
+      const img = document.createElement("img");
+      img.src = URL.createObjectURL(file);
+      board.appendChild(img);
+    });
+  </script>
+</body>
+</html>
