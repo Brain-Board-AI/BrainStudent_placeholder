@@ -1,0 +1,185 @@
+// Shared storage for projects. The editor uses it now, and the dashboard will use it in the next step.
+// Everything lives in the browser's built-in IndexedDB database.
+const BoardStore = (function () {
+  const DB_NAME = "study-board-v2";
+  let db = null;
+
+  function open() {
+    if (db) return Promise.resolve(db);
+    return new Promise(function (resolve, reject) {
+      if (!window.indexedDB) { reject(new Error("IndexedDB not available")); return; }
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = function () {
+        const d = req.result;
+        d.createObjectStore("projects", { keyPath: "id" }); // name, dates and size of each project
+        d.createObjectStore("layouts");                     // each project's board layout, keyed by project id
+        d.createObjectStore("images");                      // each project's images, keyed by "projectId:cardId"
+      };
+      req.onsuccess = function () { db = req.result; resolve(db); };
+      req.onerror = function () { reject(req.error); };
+    });
+  }
+
+  // runs some work inside one transaction and resolves once it has fully completed
+  function run(storeNames, mode, work) {
+    return open().then(function (d) {
+      return new Promise(function (resolve, reject) {
+        const tx = d.transaction(storeNames, mode);
+        let result;
+        tx.oncomplete = function () { resolve(result); };
+        tx.onerror = function () { reject(tx.error); };
+        tx.onabort = function () { reject(tx.error); };
+        work(tx, function (value) { result = value; });
+      });
+    });
+  }
+
+  function newId() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+  }
+
+  // project ids only ever contain letters, numbers and dashes
+  function isValidId(id) {
+    return typeof id === "string" && /^[a-z0-9-]{1,64}$/i.test(id);
+  }
+
+  function imageRange(id) {
+    return IDBKeyRange.bound(id + ":", id + ":\uffff");
+  }
+
+  // marks a project as just edited and records its size
+  function touch(store, id, bytes) {
+    store.get(id).onsuccess = function (e) {
+      const project = e.target.result;
+      if (!project) return;
+      project.updated = Date.now();
+      if (typeof bytes === "number") project.bytes = bytes;
+      store.put(project);
+    };
+  }
+
+  function listProjects() {
+    return run("projects", "readonly", function (tx, done) {
+      tx.objectStore("projects").getAll().onsuccess = function (e) {
+        done(e.target.result.sort(function (a, b) { return b.updated - a.updated; }));
+      };
+    });
+  }
+
+  function getProject(id) {
+    return run("projects", "readonly", function (tx, done) {
+      tx.objectStore("projects").get(id).onsuccess = function (e) {
+        done(e.target.result || null);
+      };
+    });
+  }
+
+  function createProject(name) {
+    const now = Date.now();
+    const project = {
+      id: newId(),
+      name: name || "Untitled project",
+      created: now,
+      updated: now,
+      bytes: 0
+    };
+    return run("projects", "readwrite", function (tx, done) {
+      tx.objectStore("projects").put(project);
+      done(project);
+    });
+  }
+
+  function renameProject(id, name) {
+    return run("projects", "readwrite", function (tx) {
+      const store = tx.objectStore("projects");
+      store.get(id).onsuccess = function (e) {
+        const project = e.target.result;
+        if (!project) return;
+        project.name = name;
+        project.updated = Date.now();
+        store.put(project);
+      };
+    });
+  }
+
+  function deleteProject(id) {
+    return run(["projects", "layouts", "images"], "readwrite", function (tx) {
+      tx.objectStore("projects").delete(id);
+      tx.objectStore("layouts").delete(id);
+      tx.objectStore("images").delete(imageRange(id));
+    });
+  }
+
+  function saveLayout(id, layout, bytes) {
+    return run(["projects", "layouts"], "readwrite", function (tx) {
+      tx.objectStore("layouts").put(layout, id);
+      touch(tx.objectStore("projects"), id, bytes);
+    });
+  }
+
+  function getLayout(id) {
+    return run("layouts", "readonly", function (tx, done) {
+      tx.objectStore("layouts").get(id).onsuccess = function (e) {
+        done(e.target.result || null);
+      };
+    });
+  }
+
+  // returns an object of { cardId: imageDataUrl } for one project
+  function getImages(id) {
+    return run("images", "readonly", function (tx, done) {
+      const images = {};
+      tx.objectStore("images").openCursor(imageRange(id)).onsuccess = function (e) {
+        const cursor = e.target.result;
+        if (cursor) {
+          images[cursor.key.slice(id.length + 1)] = cursor.value;
+          cursor.continue();
+        } else {
+          done(images);
+        }
+      };
+    });
+  }
+
+  function setImage(id, cardId, dataUrl) {
+    return run("images", "readwrite", function (tx) {
+      tx.objectStore("images").put(dataUrl, id + ":" + cardId);
+    });
+  }
+
+  function deleteImage(id, cardId) {
+    return run("images", "readwrite", function (tx) {
+      tx.objectStore("images").delete(id + ":" + cardId);
+    });
+  }
+
+  // replaces a project's layout and all of its images in one go
+  function replaceContents(id, layout, images, bytes) {
+    return run(["projects", "layouts", "images"], "readwrite", function (tx) {
+      const imageStore = tx.objectStore("images");
+      imageStore.delete(imageRange(id));
+      for (const cardId in images) {
+        imageStore.put(images[cardId], id + ":" + cardId);
+      }
+      tx.objectStore("layouts").put(layout, id);
+      touch(tx.objectStore("projects"), id, bytes);
+    });
+  }
+
+  return {
+    open: open,
+    isValidId: isValidId,
+    listProjects: listProjects,
+    getProject: getProject,
+    createProject: createProject,
+    renameProject: renameProject,
+    deleteProject: deleteProject,
+    saveLayout: saveLayout,
+    getLayout: getLayout,
+    getImages: getImages,
+    setImage: setImage,
+    deleteImage: deleteImage,
+    replaceContents: replaceContents
+  };
+})();

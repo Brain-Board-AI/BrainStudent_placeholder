@@ -1,3 +1,9 @@
+// which project this page is editing comes from the address: editor.html?project=...
+const projectId = new URLSearchParams(window.location.search).get("project");
+
+const editorApp = document.getElementById("editorApp");
+const notFound = document.getElementById("notFound");
+const projectNameInput = document.getElementById("projectName");
 const input = document.getElementById("imageInput");
 const addTopicBtn = document.getElementById("addTopicBtn");
 const board = document.getElementById("board");
@@ -14,6 +20,7 @@ const MAX_ZOOM = 3;
 const SIDE_WIDTH_FACTOR = 1.6; // cards get wider when the notes move to the side
 const MAX_IMAGE_SIDE = 1600;   // bigger images are shrunk to this when added, so boards stay small
 const POSITIONS = ["bottom", "top", "left", "right"];
+const DEFAULT_NAME = "Untitled project";
 
 let zoom = 1;
 let panX = 0;
@@ -25,64 +32,17 @@ let rootCount = 0; // only top-level topics use up a palette colour
 let nextTopicId = 1;
 let nextCardId = 1;
 let loading = false; // true while a saved board is being rebuilt, so we don't save half-built boards
+let store = null;    // the shared storage, or null if this browser won't allow it
+let canSave = false; // true once this project has loaded safely and autosave is allowed
+let saveTimer = null;
+let nameTimer = null;
 const topics = [];
 const cards = [];
 
 // redraws the lines whenever a card or topic changes size
 const sizeWatcher = new ResizeObserver(function () { updateLines(); });
 
-// ---------- the browser's built-in storage (IndexedDB) ----------
-
-let db = null;
-let saveTimer = null;
-
-function openDb() {
-  return new Promise(function (resolve, reject) {
-    if (!window.indexedDB) { reject(new Error("IndexedDB not available")); return; }
-    const req = indexedDB.open("study-board", 1);
-    req.onupgradeneeded = function () { req.result.createObjectStore("kv"); };
-    req.onsuccess = function () { resolve(req.result); };
-    req.onerror = function () { reject(req.error); };
-  });
-}
-
-function dbGet(key) {
-  return new Promise(function (resolve, reject) {
-    const req = db.transaction("kv").objectStore("kv").get(key);
-    req.onsuccess = function () { resolve(req.result); };
-    req.onerror = function () { reject(req.error); };
-  });
-}
-
-function dbSet(key, value) {
-  return new Promise(function (resolve, reject) {
-    const tx = db.transaction("kv", "readwrite");
-    tx.objectStore("kv").put(value, key);
-    tx.oncomplete = function () { resolve(); };
-    tx.onerror = function () { reject(tx.error); };
-    tx.onabort = function () { reject(tx.error); };
-  });
-}
-
-function dbDelete(key) {
-  return new Promise(function (resolve, reject) {
-    const tx = db.transaction("kv", "readwrite");
-    tx.objectStore("kv").delete(key);
-    tx.oncomplete = function () { resolve(); };
-    tx.onerror = function () { reject(tx.error); };
-    tx.onabort = function () { reject(tx.error); };
-  });
-}
-
-function dbClear() {
-  return new Promise(function (resolve, reject) {
-    const tx = db.transaction("kv", "readwrite");
-    tx.objectStore("kv").clear();
-    tx.oncomplete = function () { resolve(); };
-    tx.onerror = function () { reject(tx.error); };
-    tx.onabort = function () { reject(tx.error); };
-  });
-}
+// ---------- saving ----------
 
 function setStatus(text) {
   saveStatus.textContent = text;
@@ -93,15 +53,20 @@ function formatBytes(n) {
   return (n / 1024 / 1024).toFixed(1) + " MB";
 }
 
-function updateSizeLabel() {
-  let bytes = JSON.stringify(buildLayout()).length;
+function imagesBytes() {
+  let bytes = 0;
   for (const card of cards) bytes += card.dataUrl.length;
+  return bytes;
+}
+
+function updateSizeLabel() {
+  const bytes = JSON.stringify(buildLayout()).length + imagesBytes();
   sizeLabel.textContent = "Board size: " + formatBytes(bytes);
 }
 
 // saves a moment after the last change, so dragging doesn't save on every pixel
 function scheduleSave() {
-  if (loading || !db) return;
+  if (loading || !canSave) return;
   setStatus("Saving...");
   clearTimeout(saveTimer);
   saveTimer = setTimeout(saveLayout, 500);
@@ -110,7 +75,9 @@ function scheduleSave() {
 async function saveLayout() {
   saveTimer = null;
   try {
-    await dbSet("layout", buildLayout());
+    const layout = buildLayout();
+    const bytes = JSON.stringify(layout).length + imagesBytes();
+    await store.saveLayout(projectId, layout, bytes);
     setStatus("Saved ✓");
   } catch (err) {
     console.error(err);
@@ -160,15 +127,17 @@ function buildLayout() {
   };
 }
 
-// writes the whole board (layout and every image) into browser storage
+// writes the whole board (layout and every image) into this project's storage
 async function persistAll() {
-  if (!db) return;
+  if (!canSave) return;
   try {
-    await dbClear();
+    const layout = buildLayout();
+    const images = {};
     for (const card of cards) {
-      await dbSet("img:" + card.id, card.dataUrl);
+      images[card.id] = card.dataUrl;
     }
-    await dbSet("layout", buildLayout());
+    const bytes = JSON.stringify(layout).length + imagesBytes();
+    await store.replaceContents(projectId, layout, images, bytes);
     setStatus("Saved ✓");
   } catch (err) {
     console.error(err);
@@ -179,11 +148,50 @@ async function persistAll() {
 
 // saves a last time if you close the tab before the delay was up
 window.addEventListener("pagehide", function () {
-  if (saveTimer) {
+  if (saveTimer && canSave) {
     clearTimeout(saveTimer);
     saveLayout();
   }
 });
+
+// ---------- the project's name ----------
+
+async function saveName() {
+  clearTimeout(nameTimer);
+  if (!canSave) return;
+  const name = projectNameInput.value.trim().slice(0, 80) || DEFAULT_NAME;
+  try {
+    await store.renameProject(projectId, name);
+  } catch (err) {
+    console.error(err);
+    setStatus("Couldn't save the project name.");
+  }
+}
+
+function showTitle() {
+  document.title = (projectNameInput.value.trim() || DEFAULT_NAME) + " | Study Board";
+}
+
+projectNameInput.addEventListener("input", function () {
+  showTitle();
+  clearTimeout(nameTimer);
+  nameTimer = setTimeout(saveName, 500);
+});
+
+projectNameInput.addEventListener("blur", function () {
+  if (projectNameInput.value.trim() === "") projectNameInput.value = DEFAULT_NAME;
+  showTitle();
+  saveName();
+});
+
+projectNameInput.addEventListener("keydown", function (e) {
+  if (e.key === "Enter") projectNameInput.blur();
+});
+
+// makes a safe file name out of the project's name
+function fileSafe(name) {
+  return (name || "").trim().replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, "").toLowerCase() || "study-board";
+}
 
 // ---------- reading saved data safely ----------
 
@@ -747,8 +755,8 @@ function createCard(dataUrl, saved) {
     posSelect.value = saved.notesPos;
   } else {
     // the image is stored once, here, so later saves only need the small layout data
-    if (db) {
-      dbSet("img:" + card.id, dataUrl).catch(function (err) {
+    if (canSave) {
+      store.setImage(projectId, card.id, dataUrl).catch(function (err) {
         console.error(err);
         setStatus("Couldn't autosave this image. Use Save project to keep a copy.");
       });
@@ -787,7 +795,9 @@ function deleteCard(card) {
   card.el.remove();
   card.line.remove();
   cards.splice(cards.indexOf(card), 1);
-  if (db) dbDelete("img:" + card.id).catch(function (err) { console.error(err); });
+  if (canSave) {
+    store.deleteImage(projectId, card.id).catch(function (err) { console.error(err); });
+  }
   scheduleSave();
   updateSizeLabel();
 }
@@ -917,7 +927,7 @@ document.getElementById("saveFileBtn").addEventListener("click", function () {
   const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
-  link.download = "study-board-" + new Date().toISOString().slice(0, 10) + ".json";
+  link.download = fileSafe(projectNameInput.value) + "-" + new Date().toISOString().slice(0, 10) + ".json";
   document.body.appendChild(link);
   link.click();
   link.remove();
@@ -946,7 +956,7 @@ openInput.addEventListener("change", async function () {
     return;
   }
 
-  if (!confirm("Open this project? It will replace the board on screen.")) return;
+  if (!confirm("Open this file? It will replace the board in this project.")) return;
 
   restoreBoard(data, data.images);
   if (topics.length === 0) createTopic(null, null);
@@ -954,7 +964,7 @@ openInput.addEventListener("change", async function () {
 });
 
 document.getElementById("newBoardBtn").addEventListener("click", async function () {
-  if (!confirm("Start a new board? This clears the board on screen and your autosaved copy. Use Save project first if you want to keep it.")) return;
+  if (!confirm("Clear this project's board and start again? Use Save project first if you want to keep a copy.")) return;
   loading = true;
   clearBoard();
   zoom = 1;
@@ -968,26 +978,69 @@ document.getElementById("newBoardBtn").addEventListener("click", async function 
 
 // ---------- start up ----------
 
+function showNotFound() {
+  editorApp.style.display = "none";
+  notFound.style.display = "block";
+  document.title = "Project not found | Study Board";
+}
+
 async function init() {
   applyView();
+
   try {
-    db = await openDb();
-    const saved = await dbGet("layout");
-    if (saved && Array.isArray(saved.topics) && Array.isArray(saved.cards)) {
-      const images = {};
-      for (const c of saved.cards) {
-        images[c.id] = await dbGet("img:" + c.id);
-      }
-      restoreBoard(saved, images);
-      setStatus("Loaded your saved board ✓");
-    } else {
-      setStatus("Saved ✓");
-    }
+    await BoardStore.open();
+    store = BoardStore;
   } catch (err) {
     console.error(err);
-    db = null;
+    store = null;
+  }
+
+  if (store) {
+    // opened without a project: make a new one, then reload with its id in the address
+    if (!projectId) {
+      try {
+        const project = await store.createProject();
+        window.location.replace("editor.html?project=" + encodeURIComponent(project.id));
+      } catch (err) {
+        console.error(err);
+        setStatus("Couldn't create a project. Use Save project to keep a copy.");
+        createTopic(null, null);
+      }
+      return;
+    }
+
+    let project = null;
+    try {
+      if (store.isValidId(projectId)) project = await store.getProject(projectId);
+    } catch (err) {
+      console.error(err);
+    }
+    if (!project) {
+      showNotFound();
+      return;
+    }
+
+    projectNameInput.value = project.name;
+    showTitle();
+
+    try {
+      const layout = await store.getLayout(projectId);
+      if (layout && Array.isArray(layout.topics) && Array.isArray(layout.cards)) {
+        const images = await store.getImages(projectId);
+        restoreBoard(layout, images);
+        setStatus("Loaded ✓");
+      } else {
+        setStatus("New project");
+      }
+      canSave = true; // only switched on once loading worked, so a failed load can't overwrite saved work
+    } catch (err) {
+      console.error(err);
+      setStatus("Couldn't load this project, so autosave is off. Refresh to try again.");
+    }
+  } else {
     setStatus("Autosave isn't available here. Use Save project to keep a copy.");
   }
+
   if (topics.length === 0) createTopic(null, null);
   updateSizeLabel();
 }
