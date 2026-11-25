@@ -21,6 +21,8 @@ const SIDE_WIDTH_FACTOR = 1.6; // cards get wider when the notes move to the sid
 const MAX_IMAGE_SIDE = 1600;   // bigger images are shrunk to this when added, so boards stay small
 const POSITIONS = ["bottom", "top", "left", "right"];
 const DEFAULT_NAME = "Untitled project";
+const THUMB_W = 480;           // size of the preview picture shown on the dashboard
+const THUMB_H = 300;
 
 let zoom = 1;
 let panX = 0;
@@ -36,6 +38,8 @@ let store = null;    // the shared storage, or null if this browser won't allow 
 let canSave = false; // true once this project has loaded safely and autosave is allowed
 let saveTimer = null;
 let nameTimer = null;
+let thumbVersion = 0;     // lets an older preview be thrown away if a newer one is on the way
+let lastThumbSig = null;  // what the last preview was drawn from, so we skip redrawing when nothing changed
 const topics = [];
 const cards = [];
 
@@ -84,6 +88,7 @@ async function saveLayout() {
     setStatus("Couldn't autosave. Use Save project to keep a copy.");
   }
   updateSizeLabel();
+  updateThumbnail(false); // keeps the dashboard preview up to date
 }
 
 // everything about the board except the images (those are stored separately)
@@ -144,6 +149,7 @@ async function persistAll() {
     setStatus("Couldn't autosave. Use Save project to keep a copy.");
   }
   updateSizeLabel();
+  updateThumbnail(true);
 }
 
 // saves a last time if you close the tab before the delay was up
@@ -153,6 +159,161 @@ window.addEventListener("pagehide", function () {
     saveLayout();
   }
 });
+
+// ---------- the preview picture shown on the dashboard ----------
+
+function roundRectPath(ctx, x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+// draws the whole board onto a small canvas and returns it as a JPEG data URL,
+// or null if there's nothing worth previewing yet
+async function buildThumbnail() {
+  const hasText = topics.some(function (t) { return t.textEl.textContent.trim() !== ""; });
+  if (cards.length === 0 && !hasText) return null;
+
+  // make sure every image has finished loading before we draw it
+  await Promise.all(cards.map(function (c) {
+    return c.img.decode().catch(function () {});
+  }));
+
+  const items = topics.map(function (t) { return t.el; })
+    .concat(cards.map(function (c) { return c.el; }));
+  if (items.length === 0) return null;
+
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const el of items) {
+    minX = Math.min(minX, el.offsetLeft);
+    minY = Math.min(minY, el.offsetTop);
+    maxX = Math.max(maxX, el.offsetLeft + el.offsetWidth);
+    maxY = Math.max(maxY, el.offsetTop + el.offsetHeight);
+  }
+
+  const pad = 24;
+  const contentW = Math.max(1, maxX - minX);
+  const contentH = Math.max(1, maxY - minY);
+  const scale = Math.min(1, (THUMB_W - pad * 2) / contentW, (THUMB_H - pad * 2) / contentH);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = THUMB_W;
+  canvas.height = THUMB_H;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#f7f7fb";
+  ctx.fillRect(0, 0, THUMB_W, THUMB_H);
+
+  // from here on we draw in board coordinates, centred and shrunk to fit
+  ctx.translate(
+    (THUMB_W - contentW * scale) / 2 - minX * scale,
+    (THUMB_H - contentH * scale) / 2 - minY * scale
+  );
+  ctx.scale(scale, scale);
+
+  // lines go underneath everything else
+  function centreOf(el) {
+    return [el.offsetLeft + el.offsetWidth / 2, el.offsetTop + el.offsetHeight / 2];
+  }
+  function drawLine(fromEl, toEl, color, width) {
+    const a = centreOf(fromEl);
+    const b = centreOf(toEl);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(width, 2 / scale); // stays visible even when the board is shrunk a lot
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(a[0], a[1]);
+    ctx.lineTo(b[0], b[1]);
+    ctx.stroke();
+  }
+  for (const topic of topics) {
+    if (topic.parent) drawLine(topic.parent.el, topic.el, topic.color, 4);
+  }
+  for (const card of cards) {
+    if (card.topic) drawLine(card.topic.el, card.el, card.topic.color, 3);
+  }
+
+  // image cards
+  for (const card of cards) {
+    const el = card.el;
+    const x = el.offsetLeft;
+    const y = el.offsetTop;
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+
+    ctx.save();
+    ctx.shadowColor = "rgba(0, 0, 0, 0.25)";
+    ctx.shadowBlur = 6;
+    ctx.shadowOffsetY = 2;
+    ctx.fillStyle = "#ffffff";
+    roundRectPath(ctx, x, y, w, h, 8);
+    ctx.fill();
+    ctx.restore();
+
+    // the picture sits somewhere inside the card, depending on where the notes are
+    const cardRect = el.getBoundingClientRect();
+    const imgRect = card.img.getBoundingClientRect();
+    const ix = (imgRect.left - cardRect.left) / zoom;
+    const iy = (imgRect.top - cardRect.top) / zoom;
+    const iw = imgRect.width / zoom;
+    const ih = imgRect.height / zoom;
+    if (card.img.naturalWidth > 0 && iw > 0 && ih > 0) {
+      ctx.save();
+      roundRectPath(ctx, x, y, w, h, 8);
+      ctx.clip();
+      ctx.drawImage(card.img, x + ix, y + iy, iw, ih);
+      ctx.restore();
+    }
+  }
+
+  // topic boxes on top
+  for (const topic of topics) {
+    const el = topic.el;
+    const x = el.offsetLeft;
+    const y = el.offsetTop;
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+
+    ctx.fillStyle = topic.color;
+    roundRectPath(ctx, x, y, w, h, 14);
+    ctx.fill();
+
+    const label = topic.textEl.textContent.trim();
+    if (label) {
+      const fontSize = parseFloat(el.style.fontSize) || 20;
+      ctx.fillStyle = textColorFor(topic.color);
+      ctx.font = "bold " + fontSize + "px Arial, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, x + w / 2, y + 20 + fontSize * 0.6, w - 24);
+    }
+  }
+
+  return canvas.toDataURL("image/jpeg", 0.75);
+}
+
+// redraws the preview and stores it with the project. It skips the work when nothing visible has changed
+// (for example when you only zoomed or panned), unless force is true.
+async function updateThumbnail(force) {
+  if (!canSave) return;
+  const layout = buildLayout();
+  const signature = JSON.stringify([layout.topics, layout.cards]);
+  if (!force && signature === lastThumbSig) return;
+
+  const version = ++thumbVersion;
+  try {
+    const thumb = await buildThumbnail();
+    if (version !== thumbVersion) return; // a newer preview is already on its way
+    await store.setThumbnail(projectId, thumb);
+    lastThumbSig = signature;
+  } catch (err) {
+    console.error(err); // a missing preview isn't worth interrupting anyone for
+  }
+}
 
 // ---------- the project's name ----------
 
@@ -986,6 +1147,7 @@ function showNotFound() {
 
 async function init() {
   applyView();
+  let needsThumb = false;
 
   try {
     await BoardStore.open();
@@ -1022,6 +1184,7 @@ async function init() {
 
     projectNameInput.value = project.name;
     showTitle();
+    needsThumb = !project.thumb; // projects saved before previews existed get one the first time they're opened
 
     try {
       const layout = await store.getLayout(projectId);
@@ -1043,6 +1206,7 @@ async function init() {
 
   if (topics.length === 0) createTopic(null, null);
   updateSizeLabel();
+  if (needsThumb) updateThumbnail(false);
 }
 
 init();

@@ -1,4 +1,4 @@
-// Shared storage for projects. The editor uses it now, and the dashboard will use it in the next step.
+// Shared storage for projects. The editor and the dashboard both use it.
 // Everything lives in the browser's built-in IndexedDB database.
 const BoardStore = (function () {
   const DB_NAME = "study-board-v2";
@@ -11,7 +11,7 @@ const BoardStore = (function () {
       const req = indexedDB.open(DB_NAME, 1);
       req.onupgradeneeded = function () {
         const d = req.result;
-        d.createObjectStore("projects", { keyPath: "id" }); // name, dates and size of each project
+        d.createObjectStore("projects", { keyPath: "id" }); // name, dates, size and preview of each project
         d.createObjectStore("layouts");                     // each project's board layout, keyed by project id
         d.createObjectStore("images");                      // each project's images, keyed by "projectId:cardId"
       };
@@ -118,6 +118,24 @@ const BoardStore = (function () {
     });
   }
 
+  // saves (or clears) the small preview picture shown on the dashboard.
+  // Pass a data URL to save one, or null to remove it. This doesn't change the "last edited" time.
+  function setThumbnail(id, thumb) {
+    return run("projects", "readwrite", function (tx) {
+      const store = tx.objectStore("projects");
+      store.get(id).onsuccess = function (e) {
+        const project = e.target.result;
+        if (!project) return;
+        if (typeof thumb === "string") {
+          project.thumb = thumb;
+        } else {
+          delete project.thumb;
+        }
+        store.put(project);
+      };
+    });
+  }
+
   function getLayout(id) {
     return run("layouts", "readonly", function (tx, done) {
       tx.objectStore("layouts").get(id).onsuccess = function (e) {
@@ -176,6 +194,7 @@ const BoardStore = (function () {
     renameProject: renameProject,
     deleteProject: deleteProject,
     saveLayout: saveLayout,
+    setThumbnail: setThumbnail,
     getLayout: getLayout,
     getImages: getImages,
     setImage: setImage,

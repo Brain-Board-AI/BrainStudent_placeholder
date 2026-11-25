@@ -42,6 +42,11 @@ function styleFor(id) {
   return sum % 3;
 }
 
+// only accept a preview picture if it really is a JPEG data URL made by the editor
+function isValidThumb(value) {
+  return typeof value === "string" && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(value);
+}
+
 // ---------- drawing the page ----------
 
 function renderStorage() {
@@ -68,10 +73,23 @@ function buildCard(project) {
 
   const preview = document.createElement("div");
   preview.className = "project-preview preview-" + style;
-  const icon = document.createElement("span");
-  icon.className = "preview-icon";
-  icon.textContent = ICONS[style];
-  preview.appendChild(icon);
+
+  if (isValidThumb(project.thumb)) {
+    // a picture of the actual board. These styles can move into dashboard.css when the design settles.
+    preview.style.display = "block";
+    preview.style.background = "#f7f7fb";
+    const picture = document.createElement("img");
+    picture.src = project.thumb;
+    picture.alt = "";
+    picture.style.cssText = "display:block;width:100%;height:100%;object-fit:contain;";
+    preview.appendChild(picture);
+  } else {
+    // no picture yet (empty board, or not opened since previews were added), so show the icon
+    const icon = document.createElement("span");
+    icon.className = "preview-icon";
+    icon.textContent = ICONS[style];
+    preview.appendChild(icon);
+  }
 
   const details = document.createElement("div");
   details.className = "project-details";
