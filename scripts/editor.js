@@ -7,6 +7,7 @@ const projectNameInput = document.getElementById("projectName");
 const input = document.getElementById("imageInput");
 const replaceInput = document.getElementById("replaceInput");
 const addTopicBtn = document.getElementById("addTopicBtn");
+const addNoteBtn = document.getElementById("addNoteBtn");
 const board = document.getElementById("board");
 const world = document.getElementById("world");
 const svg = document.getElementById("lines");
@@ -46,16 +47,19 @@ const MIN_TEXT = 8;
 const MAX_TEXT = 96;
 const TOPIC_DEFAULT = { font: "sans", size: 20, bold: true, italic: false };
 const NOTES_DEFAULT = { font: "sans", size: 14, bold: false, italic: false };
+const HEADING_DEFAULT = { font: "sans", size: 15, bold: true, italic: false };
 
 let zoom = 1;
 let panX = 0;
 let panY = 0;
 let topLayer = 1;
 let cardCount = 0;
+let noteCount = 0;
 let topicCount = 0;
 let rootCount = 0; // only top-level topics use up a palette colour
 let nextTopicId = 1;
 let nextCardId = 1;
+let nextNoteId = 1;
 let loading = false; // true while a saved board is being rebuilt, so we don't save half-built boards
 let store = null;    // the shared storage, or null if this browser won't allow it
 let canSave = false; // true once this project has loaded safely and autosave is allowed
@@ -64,9 +68,10 @@ let nameTimer = null;
 let thumbVersion = 0;     // lets an older preview be thrown away if a newer one is on the way
 let lastThumbSig = null;  // what the last preview was drawn from, so we skip redrawing when nothing changed
 let replaceTarget = null; // the image card whose picture is being swapped
-let activeEl = null;      // the topic or notes box the text styling bar is currently styling
+let activeEl = null;      // the topic, heading or notes box the text styling bar is currently styling
 const topics = [];
-const cards = [];
+const cards = [];         // image cards
+const textNotes = [];     // free-standing notes
 
 // redraws the lines whenever a card or topic changes size
 const sizeWatcher = new ResizeObserver(function () { updateLines(); });
@@ -124,9 +129,11 @@ function buildLayout() {
     counters: {
       nextTopicId: nextTopicId,
       nextCardId: nextCardId,
+      nextNoteId: nextNoteId,
       rootCount: rootCount,
       topicCount: topicCount,
       cardCount: cardCount,
+      noteCount: noteCount,
       topLayer: topLayer
     },
     topics: topics.map(function (t) {
@@ -153,6 +160,20 @@ function buildLayout() {
         notes: c.notesEl.innerText,
         fmt: copyFmt(c.fmt),
         z: Number(c.el.style.zIndex) || 1
+      };
+    }),
+    textNotes: textNotes.map(function (n) {
+      return {
+        id: n.id,
+        topicId: n.topic ? n.topic.id : null,
+        left: n.el.offsetLeft,
+        top: n.el.offsetTop,
+        width: n.el.offsetWidth,
+        heading: n.headingEl.textContent,
+        body: n.bodyEl.innerText,
+        headingFmt: copyFmt(n.headingFmt),
+        bodyFmt: copyFmt(n.bodyFmt),
+        z: Number(n.el.style.zIndex) || 1
       };
     })
   };
@@ -199,10 +220,41 @@ function roundRectPath(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
+function fontString(f) {
+  return (f.italic ? "italic " : "") + (f.bold ? "bold " : "") + f.size + "px " + FONTS[f.font].css;
+}
+
+// writes text onto the canvas, wrapping it to a width and stopping at a bottom edge. Returns the next y.
+function drawWrappedText(ctx, text, x, y, maxWidth, lineHeight, bottom) {
+  const paragraphs = String(text).split("\n");
+  for (const paragraph of paragraphs) {
+    const words = paragraph.split(" ");
+    let line = "";
+    for (const word of words) {
+      const test = line ? line + " " + word : word;
+      if (line && ctx.measureText(test).width > maxWidth) {
+        if (y + lineHeight > bottom) return y;
+        ctx.fillText(line, x, y);
+        y += lineHeight;
+        line = word;
+      } else {
+        line = test;
+      }
+    }
+    if (y + lineHeight > bottom) return y;
+    if (line !== "") ctx.fillText(line, x, y);
+    y += lineHeight;
+  }
+  return y;
+}
+
 // draws the whole board onto a small canvas and returns it as a JPEG data URL,
 // or null if there's nothing worth previewing yet
 async function buildThumbnail() {
-  const hasText = topics.some(function (t) { return t.textEl.textContent.trim() !== ""; });
+  const hasText = topics.some(function (t) { return t.textEl.textContent.trim() !== ""; }) ||
+    textNotes.some(function (n) {
+      return n.headingEl.textContent.trim() !== "" || n.bodyEl.textContent.trim() !== "";
+    });
   if (cards.length === 0 && !hasText) return null;
 
   // make sure every image has finished loading before we draw it
@@ -211,7 +263,8 @@ async function buildThumbnail() {
   }));
 
   const items = topics.map(function (t) { return t.el; })
-    .concat(cards.map(function (c) { return c.el; }));
+    .concat(cards.map(function (c) { return c.el; }))
+    .concat(textNotes.map(function (n) { return n.el; }));
   if (items.length === 0) return null;
 
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -262,6 +315,9 @@ async function buildThumbnail() {
   for (const card of cards) {
     if (card.topic) drawLine(card.topic.el, card.el, card.topic.color, 3);
   }
+  for (const note of textNotes) {
+    if (note.topic) drawLine(note.topic.el, note.el, note.topic.color, 3);
+  }
 
   // image cards
   for (const card of cards) {
@@ -296,6 +352,47 @@ async function buildThumbnail() {
     }
   }
 
+  // free-standing notes
+  for (const note of textNotes) {
+    const el = note.el;
+    const x = el.offsetLeft;
+    const y = el.offsetTop;
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+
+    ctx.save();
+    ctx.shadowColor = "rgba(0, 0, 0, 0.25)";
+    ctx.shadowBlur = 6;
+    ctx.shadowOffsetY = 2;
+    ctx.fillStyle = "#fff8d6";
+    roundRectPath(ctx, x, y, w, h, 8);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    roundRectPath(ctx, x, y, w, h, 8);
+    ctx.clip();
+    ctx.fillStyle = "#f3e6a3";
+    ctx.fillRect(x, y, w, 16);
+    ctx.fillStyle = "#222";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+
+    let ty = y + 16 + 8;
+    const heading = note.headingEl.textContent.trim();
+    if (heading) {
+      ctx.font = fontString(note.headingFmt);
+      ctx.fillText(heading, x + 10, ty, w - 20);
+      ty += note.headingFmt.size * 1.3 + 4;
+    }
+    const body = note.bodyEl.innerText.trim();
+    if (body) {
+      ctx.font = fontString(note.bodyFmt);
+      drawWrappedText(ctx, body, x + 10, ty, w - 20, note.bodyFmt.size * 1.4, y + h - 6);
+    }
+    ctx.restore();
+  }
+
   // topic boxes on top
   for (const topic of topics) {
     const el = topic.el;
@@ -312,7 +409,7 @@ async function buildThumbnail() {
     if (label) {
       const f = topic.fmt;
       ctx.fillStyle = textColorFor(topic.color);
-      ctx.font = (f.italic ? "italic " : "") + (f.bold ? "bold " : "") + f.size + "px " + FONTS[f.font].css;
+      ctx.font = fontString(f);
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(label, x + w / 2, y + 20 + f.size * 0.6, w - 24);
@@ -327,7 +424,7 @@ async function buildThumbnail() {
 async function updateThumbnail(force) {
   if (!canSave) return;
   const layout = buildLayout();
-  const signature = JSON.stringify([layout.topics, layout.cards]);
+  const signature = JSON.stringify([layout.topics, layout.cards, layout.textNotes]);
   if (!force && signature === lastThumbSig) return;
 
   const version = ++thumbVersion;
@@ -423,7 +520,9 @@ function syncToolbar() {
     return;
   }
   const f = activeEl.fmt;
-  formatLabel.textContent = activeEl.fmtKind === "topic" ? "Styling: topic" : "Styling: notes";
+  formatLabel.textContent = activeEl.fmtKind === "topic" ? "Styling: topic"
+    : activeEl.fmtKind === "heading" ? "Styling: heading"
+    : "Styling: notes";
   setToolbarEnabled(true);
   fontSelect.value = f.font;
   sizeInput.value = f.size;
@@ -455,8 +554,9 @@ function changeFormat(change) {
   scheduleSave();
 }
 
-// connects a topic or notes box to the styling bar
-function setupTextBox(el, fmt, kind) {
+// connects a topic, heading or notes box to the styling bar.
+// singleLine keeps a box to one line (used for note headings).
+function setupTextBox(el, fmt, kind, singleLine) {
   el.fmt = fmt;
   el.fmtKind = kind;
   applyFormat(el);
@@ -464,7 +564,8 @@ function setupTextBox(el, fmt, kind) {
   // paste as plain text, so text copied from a website or document can't bring its own fonts along
   el.addEventListener("paste", function (e) {
     e.preventDefault();
-    const text = (e.clipboardData || window.clipboardData).getData("text/plain");
+    let text = (e.clipboardData || window.clipboardData).getData("text/plain");
+    if (singleLine) text = text.replace(/\s*[\r\n]+\s*/g, " ");
     document.execCommand("insertText", false, text);
   });
 
@@ -484,14 +585,15 @@ function setupTextBox(el, fmt, kind) {
 
 // whichever text box you click into becomes the one the bar styles
 world.addEventListener("focusin", function (e) {
-  const el = e.target.closest ? e.target.closest(".topic-text, .notes") : null;
+  if (document.body.classList.contains("study-mode")) return;
+  const el = e.target.closest ? e.target.closest(".topic-text, .notes, .note-heading") : null;
   if (el && el.fmt) setActive(el);
 });
 
 // clicking away from both the text boxes and the bar switches the bar off
 function leavingFormatting(e) {
   const next = e.relatedTarget;
-  if (next && next.closest && (next.closest("#formatBar") || next.closest(".topic-text, .notes"))) return;
+  if (next && next.closest && (next.closest("#formatBar") || next.closest(".topic-text, .notes, .note-heading"))) return;
   setActive(null);
 }
 world.addEventListener("focusout", leavingFormatting);
@@ -586,6 +688,21 @@ function cleanCard(s) {
   };
 }
 
+function cleanTextNote(s) {
+  return {
+    id: num(s.id, 0),
+    topicId: s.topicId == null ? null : num(s.topicId, null),
+    left: num(s.left, 0),
+    top: num(s.top, 0),
+    width: clamp(num(s.width, 240), 140, 700),
+    heading: String(s.heading || "").slice(0, 200),
+    body: String(s.body || "").slice(0, 20000),
+    headingFmt: cleanFmt(s.headingFmt, HEADING_DEFAULT),
+    bodyFmt: cleanFmt(s.bodyFmt, NOTES_DEFAULT),
+    z: num(s.z, 1)
+  };
+}
+
 function clearBoard() {
   for (const t of topics) {
     sizeWatcher.unobserve(t.el);
@@ -597,13 +714,21 @@ function clearBoard() {
     c.el.remove();
     c.line.remove();
   }
+  for (const n of textNotes) {
+    sizeWatcher.unobserve(n.el);
+    n.el.remove();
+    n.line.remove();
+  }
   topics.length = 0;
   cards.length = 0;
+  textNotes.length = 0;
   nextTopicId = 1;
   nextCardId = 1;
+  nextNoteId = 1;
   rootCount = 0;
   topicCount = 0;
   cardCount = 0;
+  noteCount = 0;
   topLayer = 1;
   setActive(null);
 }
@@ -617,6 +742,7 @@ function restoreBoard(data, images) {
     const topicsById = {};
     let maxTopicId = 0;
     let maxCardId = 0;
+    let maxNoteId = 0;
     let maxLayer = 1;
 
     for (const raw of data.topics || []) {
@@ -643,12 +769,25 @@ function restoreBoard(data, images) {
       maxLayer = Math.max(maxLayer, saved.z);
     }
 
+    // boards saved before notes existed simply have none
+    if (Array.isArray(data.textNotes)) {
+      for (const raw of data.textNotes) {
+        const saved = cleanTextNote(raw);
+        const note = createTextNote(saved);
+        note.topic = topicsById[saved.topicId] || null;
+        maxNoteId = Math.max(maxNoteId, saved.id);
+        maxLayer = Math.max(maxLayer, saved.z);
+      }
+    }
+
     const c = data.counters || {};
     nextTopicId = Math.max(num(c.nextTopicId, 1), maxTopicId + 1);
     nextCardId = Math.max(num(c.nextCardId, 1), maxCardId + 1);
+    nextNoteId = Math.max(num(c.nextNoteId, 1), maxNoteId + 1);
     rootCount = num(c.rootCount, 0);
     topicCount = num(c.topicCount, topics.length);
     cardCount = num(c.cardCount, cards.length);
+    noteCount = num(c.noteCount, textNotes.length);
     topLayer = Math.max(num(c.topLayer, 1), maxLayer);
 
     const v = data.view || {};
@@ -705,7 +844,8 @@ function resetView() {
 
 function fitAll() {
   const items = topics.map(function (t) { return t.el; })
-    .concat(cards.map(function (c) { return c.el; }));
+    .concat(cards.map(function (c) { return c.el; }))
+    .concat(textNotes.map(function (n) { return n.el; }));
   if (items.length === 0) { resetView(); return; }
 
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -875,6 +1015,10 @@ addTopicBtn.addEventListener("click", function () {
   createTopic(null, null);
 });
 
+addNoteBtn.addEventListener("click", function () {
+  createTextNote(null);
+});
+
 function makeDeleteButton(onClick) {
   const button = document.createElement("button");
   button.className = "delete-btn";
@@ -932,7 +1076,7 @@ function createTopic(parent, saved) {
   text.contentEditable = "true";
   text.dataset.placeholder = "Type a topic...";
   if (saved && saved.text) text.textContent = saved.text;
-  setupTextBox(text, topic.fmt, "topic");
+  setupTextBox(text, topic.fmt, "topic", false);
   text.addEventListener("input", function () {
     if (text.textContent.trim() === "") text.innerHTML = "";
     refreshDropdowns();
@@ -1044,6 +1188,9 @@ function deleteTopic(topic) {
   for (const card of cards) {
     if (card.topic === topic) card.topic = null;
   }
+  for (const note of textNotes) {
+    if (note.topic === topic) note.topic = null;
+  }
   for (const other of topics) {
     if (other.parent === topic) other.parent = null;
   }
@@ -1134,7 +1281,7 @@ function createCard(dataUrl, saved) {
     topic: (!saved && topics.length) ? topics[topics.length - 1] : null
   };
 
-  setupTextBox(notes, card.fmt, "notes");
+  setupTextBox(notes, card.fmt, "notes", false);
 
   replaceBtn.addEventListener("click", function () {
     replaceTarget = card;
@@ -1217,16 +1364,134 @@ function deleteCard(card) {
   updateSizeLabel();
 }
 
-function refreshDropdowns() {
-  for (const card of cards) {
-    const current = card.topic ? String(card.topic.id) : "";
-    card.select.innerHTML = "";
-    card.select.add(new Option("No topic", ""));
-    for (const topic of topics) {
-      card.select.add(new Option(topicName(topic), String(topic.id)));
-    }
-    card.select.value = current;
+// a free-standing note: an optional heading, a body, and an optional link to a topic.
+// "saved" is only used when rebuilding a saved board.
+function createTextNote(saved) {
+  const note = {
+    id: saved ? saved.id : nextNoteId++,
+    headingFmt: saved ? saved.headingFmt : copyFmt(HEADING_DEFAULT),
+    bodyFmt: saved ? saved.bodyFmt : copyFmt(NOTES_DEFAULT),
+    topic: (!saved && topics.length) ? topics[topics.length - 1] : null
+  };
+
+  const el = document.createElement("div");
+  el.className = "card note-card";
+
+  if (saved) {
+    el.style.left = saved.left + "px";
+    el.style.top = saved.top + "px";
+    el.style.width = saved.width + "px";
+    el.style.zIndex = saved.z;
+  } else {
+    // new notes appear near the top-right of whatever part of the board you are looking at
+    el.style.left = (board.clientWidth - panX) / zoom - 260 + "px";
+    el.style.top = -panY / zoom + 20 + (noteCount % 5) * 40 + "px";
+    noteCount++;
   }
+
+  const grip = document.createElement("div");
+  grip.className = "note-grip";
+  grip.title = "Drag to move this note";
+
+  const heading = document.createElement("div");
+  heading.className = "note-heading";
+  heading.contentEditable = "true";
+  heading.dataset.placeholder = "Heading (optional)";
+  if (saved && saved.heading) heading.textContent = saved.heading;
+
+  const body = document.createElement("div");
+  body.className = "notes note-body";
+  body.contentEditable = "true";
+  body.dataset.placeholder = "Write your notes...";
+  if (saved && saved.body) body.textContent = saved.body;
+
+  setupTextBox(heading, note.headingFmt, "heading", true);
+  setupTextBox(body, note.bodyFmt, "notes", false);
+
+  heading.addEventListener("input", function () {
+    if (heading.textContent.trim() === "") heading.innerHTML = "";
+    updateLines();
+    scheduleSave();
+  });
+  // a heading is one line, so Enter moves on to the notes underneath
+  heading.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      body.focus({ preventScroll: true });
+    }
+  });
+  body.addEventListener("input", function () {
+    if (body.textContent.trim() === "") body.innerHTML = "";
+    updateLines();
+    scheduleSave();
+  });
+
+  const select = document.createElement("select");
+  select.title = "Which topic this note belongs to";
+  select.addEventListener("change", function () {
+    const topicId = Number(select.value);
+    note.topic = topics.find(function (t) { return t.id === topicId; }) || null;
+    updateLines();
+    scheduleSave();
+  });
+
+  const controls = document.createElement("div");
+  controls.className = "controls";
+  controls.append(select);
+
+  const handle = makeResizeHandle();
+
+  note.el = el;
+  note.headingEl = heading;
+  note.bodyEl = body;
+  note.select = select;
+
+  note.line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+  note.line.setAttribute("stroke-width", "3");
+  note.line.setAttribute("stroke-linecap", "round");
+  svg.appendChild(note.line);
+
+  el.append(grip, heading, body, controls, handle,
+    makeDeleteButton(function () { deleteTextNote(note); }));
+  world.appendChild(el);
+  makeDraggable(el);
+  makeResizable(el, handle, 140, 700);
+  sizeWatcher.observe(el);
+  textNotes.push(note);
+
+  if (!saved) {
+    refreshDropdowns();
+    updateLines();
+    heading.focus({ preventScroll: true });
+    scheduleSave();
+    updateSizeLabel();
+  }
+  return note;
+}
+
+function deleteTextNote(note) {
+  sizeWatcher.unobserve(note.el);
+  note.el.remove();
+  note.line.remove();
+  textNotes.splice(textNotes.indexOf(note), 1);
+  if (activeEl && !activeEl.isConnected) setActive(null);
+  scheduleSave();
+  updateSizeLabel();
+}
+
+// fills a "which topic" dropdown and selects the current topic
+function fillTopicSelect(select, current) {
+  select.innerHTML = "";
+  select.add(new Option("No topic", ""));
+  for (const topic of topics) {
+    select.add(new Option(topicName(topic), String(topic.id)));
+  }
+  select.value = current ? String(current.id) : "";
+}
+
+function refreshDropdowns() {
+  for (const card of cards) fillTopicSelect(card.select, card.topic);
+  for (const note of textNotes) fillTopicSelect(note.select, note.topic);
   for (const topic of topics) {
     const current = topic.parent ? String(topic.parent.id) : "";
     topic.parentSelect.innerHTML = "";
@@ -1259,6 +1524,13 @@ function updateLines() {
       card.line.style.display = "none";
     }
   }
+  for (const note of textNotes) {
+    if (note.topic) {
+      setLine(note.line, note.topic.el, note.el, note.topic.color);
+    } else {
+      note.line.style.display = "none";
+    }
+  }
   for (const topic of topics) {
     if (topic.parent) {
       setLine(topic.line, topic.parent.el, topic.el, topic.color);
@@ -1277,7 +1549,7 @@ function makeDraggable(card) {
   let startTop = 0;
 
   card.addEventListener("pointerdown", function (e) {
-    if (e.target.closest(".topic-text, .notes, select, input, button, label, .resize-handle")) return;
+    if (e.target.closest(".topic-text, .notes, .note-heading, select, input, button, label, .resize-handle")) return;
     startX = e.clientX;
     startY = e.clientY;
     startLeft = card.offsetLeft;

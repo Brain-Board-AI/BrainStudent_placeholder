@@ -23,9 +23,10 @@ body.study-mode .study-btn:hover { background: #454a66; }
   color: #355;
 }
 body.study-mode .study-bar { display: flex; }
-#studyProgress { min-width: 150px; font-weight: bold; }
+#studyProgress { min-width: 200px; font-weight: bold; }
 .study-option { display: flex; align-items: center; gap: 6px; cursor: pointer; }
 .study-hint { color: #5a7a6a; }
+.tool-btn:disabled { opacity: 0.5; }
 
 /* ---------- the board while studying: read-only, with editing controls tucked away ---------- */
 body.study-mode .edit-only { display: none !important; }
@@ -37,27 +38,30 @@ body.study-mode .resize-handle,
 body.study-mode .replace-btn,
 body.study-mode .controls,
 body.study-mode .color-row,
-body.study-mode .link-select { display: none !important; }
+body.study-mode .link-select,
+body.study-mode .note-grip { display: none !important; }
 
 body.study-mode .card { cursor: default; }
 body.study-mode .topic-text,
-body.study-mode .notes { cursor: default; }
+body.study-mode .notes,
+body.study-mode .note-heading { cursor: default; }
 body.study-mode .topic-text:empty::before,
-body.study-mode .notes:empty::before { content: ""; }
+body.study-mode .notes:empty::before,
+body.study-mode .note-heading:empty::before { content: ""; }
 body.study-mode .notes.recall-none { display: none; }
 
 /* ---------- covered boxes ---------- */
 body.study-mode .recall-item {
-  cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
 }
+body.study-mode .recall-hidden { cursor: pointer; }
 body.study-mode .recall-item:focus-visible {
   outline: 3px solid #2f9e6e;
   outline-offset: 2px;
 }
 
-/* notes on an image */
+/* notes */
 body.study-mode .notes.recall-hidden { position: relative; }
 body.study-mode .notes.recall-hidden::after {
   content: "Click to reveal";
@@ -89,9 +93,49 @@ body.study-mode .topic-text.recall-hidden::after {
   font: normal 700 12px/1.2 Arial, Helvetica, sans-serif;
 }
 
-/* a small green hint on boxes you have already revealed */
-body.study-mode .notes.recall-revealed { box-shadow: inset 0 0 0 2px rgba(47, 158, 110, 0.5); }
+/* revealed, then marked */
+body.study-mode .notes.recall-revealed { box-shadow: inset 0 0 0 2px rgba(91, 98, 143, 0.35); }
+body.study-mode .notes.recall-got { box-shadow: inset 0 0 0 3px #2f9e6e; }
+body.study-mode .notes.recall-missed { box-shadow: inset 0 0 0 3px #e08a1e; }
+
 body.study-mode .topic-text.recall-revealed {
   border-radius: 6px;
   box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.8);
 }
+body.study-mode .topic-text.recall-got {
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px #2f9e6e, 0 0 0 4px rgba(255, 255, 255, 0.9);
+}
+body.study-mode .topic-text.recall-missed {
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px #e08a1e, 0 0 0 4px rgba(255, 255, 255, 0.9);
+}
+
+/* ---------- the Got it / Missed buttons that appear under a revealed box ---------- */
+.recall-actions {
+  position: absolute;
+  z-index: 999999;
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  background: white;
+  border: 1px solid #cfd4e6;
+  border-radius: 999px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  transform: translate(calc(-100% - 6px), -50%);
+  white-space: nowrap;
+  font-family: Arial, Helvetica, sans-serif;
+}
+.recall-btn {
+  padding: 3px 10px;
+  border: 1px solid #cfd4e6;
+  border-radius: 999px;
+  background: #f7f8ff;
+  color: #444;
+  font: 700 12px Arial, Helvetica, sans-serif;
+  cursor: pointer;
+}
+.recall-btn.got:hover,
+.recall-btn.got.active { background: #2f9e6e; border-color: #2f9e6e; color: white; }
+.recall-btn.missed:hover,
+.recall-btn.missed.active { background: #e08a1e; border-color: #e08a1e; color: white; }

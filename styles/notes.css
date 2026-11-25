@@ -1,0 +1,80 @@
+/* ---------- free-standing text notes ---------- */
+#addNoteBtn {
+  padding: 8px 14px;
+  border: none;
+  border-radius: 8px;
+  background: #f2c94c;
+  color: #3b3000;
+  font-size: 14px;
+  cursor: pointer;
+}
+#addNoteBtn:hover { background: #e6b92f; }
+
+.card.note-card {
+  display: flex;
+  flex-direction: column;
+  width: 240px;
+  background: #fff8d6;
+  border-radius: 8px;
+}
+
+/* the strip along the top is what you grab to move a note */
+.note-grip {
+  position: relative;
+  flex: 0 0 auto;
+  height: 16px;
+  background: #f3e6a3;
+  border-radius: 8px 8px 0 0;
+  cursor: grab;
+}
+.note-grip::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 30px;
+  height: 4px;
+  transform: translate(-50%, -50%);
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.note-heading {
+  padding: 8px 10px 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  font-weight: bold;
+  line-height: 1.3;
+  color: #222;
+  text-align: left;
+  outline: none;
+  cursor: text;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.note-heading:empty::before {
+  content: attr(data-placeholder);
+  color: #a39a63;
+  font-weight: normal;
+}
+
+.note-card .notes {
+  min-height: 70px;
+  padding: 4px 10px 10px;
+}
+.note-card .notes:empty::before { color: #a39a63; }
+.note-card .notes:focus { background: rgba(255, 255, 255, 0.55); }
+
+.note-heading.fmt-active,
+.note-card .notes.fmt-active {
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 2px #4f5fd1;
+}
+
+.note-card .controls {
+  background: #f6edb8;
+  border-top: 1px solid #e6d98f;
+  border-radius: 0 0 8px 8px;
+}
+.note-card .resize-handle { color: #b3a55a; }

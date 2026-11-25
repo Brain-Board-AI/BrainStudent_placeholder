@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Study Board</title>
   <link rel="stylesheet" href="styles/editor.css">
+  <link rel="stylesheet" href="styles/notes.css">
   <link rel="stylesheet" href="styles/study.css">
 </head>
 <body>
@@ -24,6 +25,7 @@
     <div class="toolbar">
       <button id="studyBtn" class="study-btn" title="Cover the notes and test yourself">Study mode</button>
       <button id="addTopicBtn" class="edit-only">+ Add topic</button>
+      <button id="addNoteBtn" class="edit-only" title="Add a free-standing note to the board">+ Add note</button>
       <span class="edit-only">Add images:</span>
       <input type="file" id="imageInput" class="edit-only" accept="image/*" multiple>
       <div class="zoom-group">
@@ -36,13 +38,13 @@
     </div>
 
     <div class="toolbar study-bar" id="studyBar">
-      <span id="studyProgress" aria-live="polite">Revealed 0 of 0</span>
-      <button id="revealAllBtn" class="tool-btn">Reveal all</button>
-      <button id="hideAllBtn" class="tool-btn">Hide all again</button>
+      <span id="studyProgress" aria-live="polite">Got it 0 · Missed 0 · 0 left</span>
+      <button id="retryBtn" class="tool-btn" title="Cover only the ones you missed" disabled>Retry missed</button>
+      <button id="hideAllBtn" class="tool-btn" title="Cover everything and clear your marks">Start over</button>
       <label class="study-option">
         <input type="checkbox" id="hideNamesBox" checked> Also hide sub-topic names
       </label>
-      <span class="study-hint">Click a covered box to reveal it. Press Esc to go back to editing.</span>
+      <span class="study-hint">Click a covered box to reveal it, then mark it. Press Esc to go back to editing.</span>
     </div>
 
     <div class="toolbar project-bar edit-only">
@@ -67,7 +69,7 @@
       </div>
       <span id="sizeLabel"></span>
     </div>
-    <p class="hint edit-only">Your board saves automatically in this browser. Use Save project to keep a copy as a file. Drag the empty background to move around, pinch or hold Command and scroll to zoom, and click the + on a topic to branch off it. Click inside a topic or notes box to change its font, size, bold and italics. Hover an image to swap it with Replace. Press Study mode to test yourself.</p>
+    <p class="hint edit-only">Your board saves automatically in this browser. Use Save project to keep a copy as a file. Drag the empty background to move around, pinch or hold Command and scroll to zoom, and click the + on a topic to branch off it. Click inside a topic, heading or notes box to change its font, size, bold and italics. Hover an image to swap it with Replace. Add a note for text that doesn't belong to an image, and drag it by the strip along its top. Press Study mode to test yourself.</p>
 
     <div id="board">
       <div id="world">
