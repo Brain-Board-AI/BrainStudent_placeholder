@@ -8,7 +8,10 @@
     body { font-family: Arial, sans-serif; margin: 0; padding: 20px; background: #f4f6fb; }
     h1 { margin-top: 0; }
     .toolbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    .project-bar { margin-top: 10px; }
     .hint { margin: 8px 0 0; font-size: 13px; color: #666; }
+    #saveStatus, #sizeLabel { font-size: 13px; color: #666; }
+    #sizeLabel { margin-left: auto; }
     #addTopicBtn {
       padding: 8px 14px;
       border: none;
@@ -126,6 +129,7 @@
       min-width: 0;
       box-sizing: border-box;
       overflow-wrap: anywhere;
+      white-space: pre-wrap; /* keeps line breaks when a saved board is reopened */
       font-size: 14px;
       line-height: 1.4;
       color: #222;
@@ -276,7 +280,15 @@
       <button id="resetBtn" class="tool-btn" title="Back to 100%">Reset</button>
     </div>
   </div>
-  <p class="hint">Drag the empty background to move around. Pinch on the trackpad, or hold Command and scroll, to zoom. Click the + on the edge of a topic to branch off it.</p>
+  <div class="toolbar project-bar">
+    <button id="saveFileBtn" class="tool-btn" title="Download this board as a file">Save project</button>
+    <button id="openFileBtn" class="tool-btn" title="Open a board file you saved earlier">Open project</button>
+    <button id="newBoardBtn" class="tool-btn" title="Clear the board and start again">New board</button>
+    <input type="file" id="openInput" accept=".json,application/json" hidden>
+    <span id="saveStatus">Starting...</span>
+    <span id="sizeLabel"></span>
+  </div>
+  <p class="hint">Your board saves automatically in this browser. Use Save project to keep a copy as a file. Drag the empty background to move around, pinch or hold Command and scroll to zoom, and click the + on a topic to branch off it.</p>
 
   <div id="board">
     <div id="world">
@@ -291,11 +303,16 @@
     const world = document.getElementById("world");
     const svg = document.getElementById("lines");
     const zoomLabel = document.getElementById("zoomLabel");
+    const saveStatus = document.getElementById("saveStatus");
+    const sizeLabel = document.getElementById("sizeLabel");
+    const openInput = document.getElementById("openInput");
 
     const palette = ["#4f5fd1", "#d14f6b", "#2f9e6e", "#e08a1e", "#8a4fd1", "#1f8fb8"];
     const MIN_ZOOM = 0.2;
     const MAX_ZOOM = 3;
     const SIDE_WIDTH_FACTOR = 1.6; // cards get wider when the notes move to the side
+    const MAX_IMAGE_SIDE = 1600;   // bigger images are shrunk to this when added, so boards stay small
+    const POSITIONS = ["bottom", "top", "left", "right"];
 
     let zoom = 1;
     let panX = 0;
@@ -305,11 +322,283 @@
     let topicCount = 0;
     let rootCount = 0; // only top-level topics use up a palette colour
     let nextTopicId = 1;
+    let nextCardId = 1;
+    let loading = false; // true while a saved board is being rebuilt, so we don't save half-built boards
     const topics = [];
     const cards = [];
 
     // redraws the lines whenever a card or topic changes size
     const sizeWatcher = new ResizeObserver(function () { updateLines(); });
+
+    // ---------- the browser's built-in storage (IndexedDB) ----------
+
+    let db = null;
+    let saveTimer = null;
+
+    function openDb() {
+      return new Promise(function (resolve, reject) {
+        if (!window.indexedDB) { reject(new Error("IndexedDB not available")); return; }
+        const req = indexedDB.open("study-board", 1);
+        req.onupgradeneeded = function () { req.result.createObjectStore("kv"); };
+        req.onsuccess = function () { resolve(req.result); };
+        req.onerror = function () { reject(req.error); };
+      });
+    }
+
+    function dbGet(key) {
+      return new Promise(function (resolve, reject) {
+        const req = db.transaction("kv").objectStore("kv").get(key);
+        req.onsuccess = function () { resolve(req.result); };
+        req.onerror = function () { reject(req.error); };
+      });
+    }
+
+    function dbSet(key, value) {
+      return new Promise(function (resolve, reject) {
+        const tx = db.transaction("kv", "readwrite");
+        tx.objectStore("kv").put(value, key);
+        tx.oncomplete = function () { resolve(); };
+        tx.onerror = function () { reject(tx.error); };
+        tx.onabort = function () { reject(tx.error); };
+      });
+    }
+
+    function dbDelete(key) {
+      return new Promise(function (resolve, reject) {
+        const tx = db.transaction("kv", "readwrite");
+        tx.objectStore("kv").delete(key);
+        tx.oncomplete = function () { resolve(); };
+        tx.onerror = function () { reject(tx.error); };
+        tx.onabort = function () { reject(tx.error); };
+      });
+    }
+
+    function dbClear() {
+      return new Promise(function (resolve, reject) {
+        const tx = db.transaction("kv", "readwrite");
+        tx.objectStore("kv").clear();
+        tx.oncomplete = function () { resolve(); };
+        tx.onerror = function () { reject(tx.error); };
+        tx.onabort = function () { reject(tx.error); };
+      });
+    }
+
+    function setStatus(text) {
+      saveStatus.textContent = text;
+    }
+
+    function formatBytes(n) {
+      if (n < 1024 * 1024) return Math.max(1, Math.round(n / 1024)) + " KB";
+      return (n / 1024 / 1024).toFixed(1) + " MB";
+    }
+
+    function updateSizeLabel() {
+      let bytes = JSON.stringify(buildLayout()).length;
+      for (const card of cards) bytes += card.dataUrl.length;
+      sizeLabel.textContent = "Board size: " + formatBytes(bytes);
+    }
+
+    // saves a moment after the last change, so dragging doesn't save on every pixel
+    function scheduleSave() {
+      if (loading || !db) return;
+      setStatus("Saving...");
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(saveLayout, 500);
+    }
+
+    async function saveLayout() {
+      saveTimer = null;
+      try {
+        await dbSet("layout", buildLayout());
+        setStatus("Saved ✓");
+      } catch (err) {
+        console.error(err);
+        setStatus("Couldn't autosave. Use Save project to keep a copy.");
+      }
+      updateSizeLabel();
+    }
+
+    // everything about the board except the images (those are stored separately)
+    function buildLayout() {
+      return {
+        version: 1,
+        view: { zoom: zoom, panX: panX, panY: panY },
+        counters: {
+          nextTopicId: nextTopicId,
+          nextCardId: nextCardId,
+          rootCount: rootCount,
+          topicCount: topicCount,
+          cardCount: cardCount,
+          topLayer: topLayer
+        },
+        topics: topics.map(function (t) {
+          return {
+            id: t.id,
+            text: t.textEl.textContent,
+            color: t.color,
+            parentId: t.parent ? t.parent.id : null,
+            left: t.el.offsetLeft,
+            top: t.el.offsetTop,
+            width: t.el.offsetWidth,
+            fontSize: parseFloat(t.el.style.fontSize) || 20,
+            z: Number(t.el.style.zIndex) || 1
+          };
+        }),
+        cards: cards.map(function (c) {
+          return {
+            id: c.id,
+            topicId: c.topic ? c.topic.id : null,
+            notesPos: c.notesPos,
+            left: c.el.offsetLeft,
+            top: c.el.offsetTop,
+            width: c.el.offsetWidth,
+            notes: c.notesEl.innerText,
+            z: Number(c.el.style.zIndex) || 1
+          };
+        })
+      };
+    }
+
+    // writes the whole board (layout and every image) into browser storage
+    async function persistAll() {
+      if (!db) return;
+      try {
+        await dbClear();
+        for (const card of cards) {
+          await dbSet("img:" + card.id, card.dataUrl);
+        }
+        await dbSet("layout", buildLayout());
+        setStatus("Saved ✓");
+      } catch (err) {
+        console.error(err);
+        setStatus("Couldn't autosave. Use Save project to keep a copy.");
+      }
+      updateSizeLabel();
+    }
+
+    // saves a last time if you close the tab before the delay was up
+    window.addEventListener("pagehide", function () {
+      if (saveTimer) {
+        clearTimeout(saveTimer);
+        saveLayout();
+      }
+    });
+
+    // ---------- reading saved data safely ----------
+
+    function num(value, fallback) {
+      const n = Number(value);
+      return Number.isFinite(n) ? n : fallback;
+    }
+
+    function clamp(value, low, high) {
+      return Math.min(high, Math.max(low, value));
+    }
+
+    function cleanTopic(s) {
+      return {
+        id: num(s.id, 0),
+        text: String(s.text || ""),
+        color: /^#[0-9a-f]{6}$/i.test(s.color) ? s.color : "#4f5fd1",
+        parentId: s.parentId == null ? null : num(s.parentId, null),
+        left: num(s.left, 0),
+        top: num(s.top, 0),
+        width: clamp(num(s.width, 200), 120, 600),
+        fontSize: clamp(num(s.fontSize, 20), 12, 48),
+        z: num(s.z, 1)
+      };
+    }
+
+    function cleanCard(s) {
+      return {
+        id: num(s.id, 0),
+        topicId: s.topicId == null ? null : num(s.topicId, null),
+        notesPos: POSITIONS.indexOf(s.notesPos) >= 0 ? s.notesPos : "bottom",
+        left: num(s.left, 0),
+        top: num(s.top, 0),
+        width: clamp(num(s.width, 250), 120, 900),
+        notes: String(s.notes || ""),
+        z: num(s.z, 1)
+      };
+    }
+
+    function clearBoard() {
+      for (const t of topics) {
+        sizeWatcher.unobserve(t.el);
+        t.el.remove();
+        t.line.remove();
+      }
+      for (const c of cards) {
+        sizeWatcher.unobserve(c.el);
+        c.el.remove();
+        c.line.remove();
+      }
+      topics.length = 0;
+      cards.length = 0;
+      nextTopicId = 1;
+      nextCardId = 1;
+      rootCount = 0;
+      topicCount = 0;
+      cardCount = 0;
+      topLayer = 1;
+    }
+
+    // rebuilds a board from saved layout data plus a lookup of images by card id
+    function restoreBoard(data, images) {
+      loading = true;
+      try {
+        clearBoard();
+
+        const topicsById = {};
+        let maxTopicId = 0;
+        let maxCardId = 0;
+        let maxLayer = 1;
+
+        for (const raw of data.topics || []) {
+          const saved = cleanTopic(raw);
+          const topic = createTopic(null, saved);
+          topicsById[saved.id] = topic;
+          topic.savedParentId = saved.parentId;
+          maxTopicId = Math.max(maxTopicId, saved.id);
+          maxLayer = Math.max(maxLayer, saved.z);
+        }
+        for (const topic of topics) {
+          const parent = topicsById[topic.savedParentId];
+          topic.parent = parent && parent !== topic ? parent : null;
+        }
+
+        for (const raw of data.cards || []) {
+          const saved = cleanCard(raw);
+          const dataUrl = images[saved.id];
+          // skip any card whose image is missing or isn't really an image
+          if (typeof dataUrl !== "string" || dataUrl.indexOf("data:image/") !== 0) continue;
+          const card = createCard(dataUrl, saved);
+          card.topic = topicsById[saved.topicId] || null;
+          maxCardId = Math.max(maxCardId, saved.id);
+          maxLayer = Math.max(maxLayer, saved.z);
+        }
+
+        const c = data.counters || {};
+        nextTopicId = Math.max(num(c.nextTopicId, 1), maxTopicId + 1);
+        nextCardId = Math.max(num(c.nextCardId, 1), maxCardId + 1);
+        rootCount = num(c.rootCount, 0);
+        topicCount = num(c.topicCount, topics.length);
+        cardCount = num(c.cardCount, cards.length);
+        topLayer = Math.max(num(c.topLayer, 1), maxLayer);
+
+        const v = data.view || {};
+        zoom = clamp(num(v.zoom, 1), MIN_ZOOM, MAX_ZOOM);
+        panX = num(v.panX, 0);
+        panY = num(v.panY, 0);
+
+        refreshDropdowns();
+        applyView();
+        updateLines();
+      } finally {
+        loading = false;
+      }
+      updateSizeLabel();
+    }
 
     // ---------- zoom and pan ----------
 
@@ -320,6 +609,7 @@
       board.style.backgroundPosition = panX + "px " + panY + "px";
       board.style.backgroundImage = grid < 8 ? "none" : ""; // hide the dots when zoomed far out
       zoomLabel.textContent = Math.round(zoom * 100) + "%";
+      scheduleSave();
     }
 
     // zooms while keeping the point under the cursor in the same place
@@ -444,15 +734,47 @@
 
     // ---------- adding things ----------
 
-    input.addEventListener("change", function () {
-      for (const file of input.files) {
-        addCard(file);
-      }
+    // shrinks big photos and scans so a board with lots of diagrams stays a sensible size
+    function downscaleImage(file) {
+      return new Promise(function (resolve, reject) {
+        const url = URL.createObjectURL(file);
+        const image = new Image();
+        image.onload = function () {
+          const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(image.naturalWidth, image.naturalHeight));
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+          canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#ffffff"; // see-through images get a white background
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+          URL.revokeObjectURL(url);
+          resolve(canvas.toDataURL("image/jpeg", 0.85));
+        };
+        image.onerror = function () {
+          URL.revokeObjectURL(url);
+          reject(new Error("Could not read image"));
+        };
+        image.src = url;
+      });
+    }
+
+    input.addEventListener("change", async function () {
+      const files = Array.from(input.files);
       input.value = "";
+      for (const file of files) {
+        try {
+          const dataUrl = await downscaleImage(file);
+          createCard(dataUrl, null);
+        } catch (err) {
+          console.error(err);
+          alert("Sorry, I couldn't read \"" + file.name + "\". Try a JPG or PNG.");
+        }
+      }
     });
 
     addTopicBtn.addEventListener("click", function () {
-      createTopic(null);
+      createTopic(null, null);
     });
 
     function makeDeleteButton(onClick) {
@@ -492,12 +814,15 @@
       return topic.textEl.textContent.trim() || "Untitled topic";
     }
 
-    // pass a parent topic to branch off it, or null for a new top-level topic
-    function createTopic(parent) {
+    // pass a parent to branch off it, or null for a top-level topic.
+    // "saved" is only used when rebuilding a saved board.
+    function createTopic(parent, saved) {
       const topic = {
-        id: nextTopicId++,
-        color: parent ? lighten(parent.color, 0.3) : palette[rootCount++ % palette.length],
-        parent: parent || null
+        id: saved ? saved.id : nextTopicId++,
+        color: saved ? saved.color
+          : parent ? lighten(parent.color, 0.3)
+          : palette[rootCount++ % palette.length],
+        parent: saved ? null : (parent || null)
       };
 
       const el = document.createElement("div");
@@ -507,10 +832,12 @@
       text.className = "topic-text";
       text.contentEditable = "true";
       text.dataset.placeholder = "Type a topic...";
+      if (saved && saved.text) text.textContent = saved.text;
       text.addEventListener("input", function () {
         if (text.textContent.trim() === "") text.innerHTML = "";
         refreshDropdowns();
         updateLines();
+        scheduleSave();
       });
 
       const row = document.createElement("label");
@@ -522,6 +849,7 @@
       picker.addEventListener("input", function () {
         topic.color = picker.value;
         applyTopicColor(topic);
+        scheduleSave();
       });
       row.appendChild(picker);
 
@@ -531,6 +859,7 @@
         const id = Number(parentSelect.value);
         topic.parent = topics.find(function (t) { return t.id === id; }) || null;
         updateLines();
+        scheduleSave();
       });
 
       const handle = makeResizeHandle();
@@ -540,12 +869,18 @@
       addChildBtn.className = "add-child-btn";
       addChildBtn.textContent = "+";
       addChildBtn.title = "Add a branch";
-      addChildBtn.addEventListener("click", function () { createTopic(topic); });
+      addChildBtn.addEventListener("click", function () { createTopic(topic, null); });
 
       el.append(text, row, parentSelect, handle, addChildBtn,
         makeDeleteButton(function () { deleteTopic(topic); }));
 
-      if (parent) {
+      if (saved) {
+        el.style.left = saved.left + "px";
+        el.style.top = saved.top + "px";
+        el.style.width = saved.width + "px";
+        el.style.fontSize = saved.fontSize + "px";
+        el.style.zIndex = saved.z;
+      } else if (parent) {
         // branches go to the right of the parent, fanning out above and below as more are added
         const i = topics.filter(function (t) { return t.parent === parent; }).length;
         const shift = Math.ceil(i / 2) * (i % 2 === 1 ? 1 : -1) * 150;
@@ -580,8 +915,14 @@
       });
       sizeWatcher.observe(el);
       applyTopicColor(topic);
-      refreshDropdowns();
-      text.focus({ preventScroll: true });
+
+      if (!saved) {
+        refreshDropdowns();
+        text.focus({ preventScroll: true });
+        scheduleSave();
+        updateSizeLabel();
+      }
+      return topic;
     }
 
     function applyTopicColor(topic) {
@@ -603,32 +944,44 @@
       topics.splice(topics.indexOf(topic), 1);
       refreshDropdowns();
       updateLines();
+      scheduleSave();
+      updateSizeLabel();
     }
 
-    function addCard(file) {
+    // "saved" is only used when rebuilding a saved board
+    function createCard(dataUrl, saved) {
+      const id = saved ? saved.id : nextCardId++;
+
       const el = document.createElement("div");
       el.className = "card image-card pos-bottom";
 
-      // new images appear near the top-left of whatever part of the board you are looking at
-      el.style.left = -panX / zoom + 20 + (cardCount % 5) * 40 + "px";
-      el.style.top = -panY / zoom + 20 + (cardCount % 5) * 40 + "px";
-      cardCount++;
+      if (saved) {
+        el.style.left = saved.left + "px";
+        el.style.top = saved.top + "px";
+        el.style.width = saved.width + "px";
+        el.style.zIndex = saved.z;
+      } else {
+        // new images appear near the top-left of whatever part of the board you are looking at
+        el.style.left = -panX / zoom + 20 + (cardCount % 5) * 40 + "px";
+        el.style.top = -panY / zoom + 20 + (cardCount % 5) * 40 + "px";
+        cardCount++;
+      }
 
       const img = document.createElement("img");
-      img.src = URL.createObjectURL(file);
+      img.src = dataUrl;
 
       const select = document.createElement("select");
       select.title = "Which topic this image belongs to";
 
       const posSelect = document.createElement("select");
       posSelect.title = "Where the notes sit";
-      const positions = [
+      const positionLabels = [
         ["bottom", "Notes: bottom"],
         ["top", "Notes: top"],
         ["left", "Notes: left"],
         ["right", "Notes: right"]
       ];
-      for (const p of positions) {
+      for (const p of positionLabels) {
         posSelect.add(new Option(p[1], p[0]));
       }
 
@@ -644,19 +997,25 @@
       notes.className = "notes";
       notes.contentEditable = "true";
       notes.dataset.placeholder = "Click to add notes...";
+      if (saved && saved.notes) notes.textContent = saved.notes;
       notes.addEventListener("input", function () {
         if (notes.textContent.trim() === "") notes.innerHTML = "";
         updateLines();
+        scheduleSave();
       });
 
       const handle = makeResizeHandle();
 
       const card = {
+        id: id,
         el: el,
         img: img,
         select: select,
+        posSelect: posSelect,
+        notesEl: notes,
         notesPos: "bottom",
-        topic: topics.length ? topics[topics.length - 1] : null
+        dataUrl: dataUrl,
+        topic: (!saved && topics.length) ? topics[topics.length - 1] : null
       };
 
       card.line = document.createElementNS("http://www.w3.org/2000/svg", "line");
@@ -665,13 +1024,14 @@
       svg.appendChild(card.line);
 
       select.addEventListener("change", function () {
-        const id = Number(select.value);
-        card.topic = topics.find(function (t) { return t.id === id; }) || null;
+        const topicId = Number(select.value);
+        card.topic = topics.find(function (t) { return t.id === topicId; }) || null;
         updateLines();
+        scheduleSave();
       });
 
       posSelect.addEventListener("change", function () {
-        setNotesPosition(card, posSelect.value);
+        setNotesPosition(card, posSelect.value, true);
       });
 
       el.append(main, notes, handle, makeDeleteButton(function () { deleteCard(card); }));
@@ -681,11 +1041,26 @@
       sizeWatcher.observe(el);
       cards.push(card);
 
-      refreshDropdowns();
-      updateLines();
+      if (saved) {
+        setNotesPosition(card, saved.notesPos, false);
+        posSelect.value = saved.notesPos;
+      } else {
+        // the image is stored once, here, so later saves only need the small layout data
+        if (db) {
+          dbSet("img:" + card.id, dataUrl).catch(function (err) {
+            console.error(err);
+            setStatus("Couldn't autosave this image. Use Save project to keep a copy.");
+          });
+        }
+        refreshDropdowns();
+        updateLines();
+        scheduleSave();
+        updateSizeLabel();
+      }
+      return card;
     }
 
-    function setNotesPosition(card, pos) {
+    function setNotesPosition(card, pos, adjustWidth) {
       const wasSide = card.notesPos === "left" || card.notesPos === "right";
       const isSide = pos === "left" || pos === "right";
       card.notesPos = pos;
@@ -694,21 +1069,26 @@
       card.el.classList.add("pos-" + pos);
 
       // side notes need room, so widen the card (and shrink it back again afterwards)
-      const width = card.el.offsetWidth;
-      if (isSide && !wasSide) {
-        card.el.style.width = Math.min(900, width * SIDE_WIDTH_FACTOR) + "px";
-      } else if (!isSide && wasSide) {
-        card.el.style.width = Math.max(120, width / SIDE_WIDTH_FACTOR) + "px";
+      if (adjustWidth) {
+        const width = card.el.offsetWidth;
+        if (isSide && !wasSide) {
+          card.el.style.width = Math.min(900, width * SIDE_WIDTH_FACTOR) + "px";
+        } else if (!isSide && wasSide) {
+          card.el.style.width = Math.max(120, width / SIDE_WIDTH_FACTOR) + "px";
+        }
       }
       updateLines();
+      scheduleSave();
     }
 
     function deleteCard(card) {
-      URL.revokeObjectURL(card.img.src);
       sizeWatcher.unobserve(card.el);
       card.el.remove();
       card.line.remove();
       cards.splice(cards.indexOf(card), 1);
+      if (db) dbDelete("img:" + card.id).catch(function (err) { console.error(err); });
+      scheduleSave();
+      updateSizeLabel();
     }
 
     function refreshDropdowns() {
@@ -792,6 +1172,7 @@
       card.addEventListener("pointerup", function (e) {
         if (card.hasPointerCapture(e.pointerId)) {
           card.releasePointerCapture(e.pointerId);
+          scheduleSave();
         }
         card.style.cursor = "grab";
       });
@@ -819,12 +1200,98 @@
       handle.addEventListener("pointerup", function (e) {
         if (handle.hasPointerCapture(e.pointerId)) {
           handle.releasePointerCapture(e.pointerId);
+          scheduleSave();
         }
       });
     }
 
-    applyView();
-    createTopic(null);
+    // ---------- save to a file, open a file, new board ----------
+
+    document.getElementById("saveFileBtn").addEventListener("click", function () {
+      const data = buildLayout();
+      data.images = {};
+      for (const card of cards) {
+        data.images[card.id] = card.dataUrl;
+      }
+      const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "study-board-" + new Date().toISOString().slice(0, 10) + ".json";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(function () { URL.revokeObjectURL(link.href); }, 1000);
+    });
+
+    document.getElementById("openFileBtn").addEventListener("click", function () {
+      openInput.click();
+    });
+
+    openInput.addEventListener("change", async function () {
+      const file = openInput.files[0];
+      openInput.value = "";
+      if (!file) return;
+
+      let data;
+      try {
+        data = JSON.parse(await file.text());
+        if (!data || !Array.isArray(data.topics) || !Array.isArray(data.cards) ||
+            typeof data.images !== "object" || data.images === null) {
+          throw new Error("Not a Study Board file");
+        }
+      } catch (err) {
+        console.error(err);
+        alert("Sorry, that doesn't look like a Study Board project file.");
+        return;
+      }
+
+      if (!confirm("Open this project? It will replace the board on screen.")) return;
+
+      restoreBoard(data, data.images);
+      if (topics.length === 0) createTopic(null, null);
+      await persistAll();
+    });
+
+    document.getElementById("newBoardBtn").addEventListener("click", async function () {
+      if (!confirm("Start a new board? This clears the board on screen and your autosaved copy. Use Save project first if you want to keep it.")) return;
+      loading = true;
+      clearBoard();
+      zoom = 1;
+      panX = 0;
+      panY = 0;
+      applyView();
+      loading = false;
+      createTopic(null, null);
+      await persistAll();
+    });
+
+    // ---------- start up ----------
+
+    async function init() {
+      applyView();
+      try {
+        db = await openDb();
+        const saved = await dbGet("layout");
+        if (saved && Array.isArray(saved.topics) && Array.isArray(saved.cards)) {
+          const images = {};
+          for (const c of saved.cards) {
+            images[c.id] = await dbGet("img:" + c.id);
+          }
+          restoreBoard(saved, images);
+          setStatus("Loaded your saved board ✓");
+        } else {
+          setStatus("Saved ✓");
+        }
+      } catch (err) {
+        console.error(err);
+        db = null;
+        setStatus("Autosave isn't available here. Use Save project to keep a copy.");
+      }
+      if (topics.length === 0) createTopic(null, null);
+      updateSizeLabel();
+    }
+
+    init();
   </script>
 </body>
 </html>
