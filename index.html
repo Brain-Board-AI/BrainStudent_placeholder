@@ -16,8 +16,18 @@
       border-radius: 12px;
       margin-top: 16px;
     }
+    #lines {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
     .card {
       position: absolute;
+      z-index: 1;
       width: 250px;
       cursor: grab;
       background: white;
@@ -25,6 +35,7 @@
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
       touch-action: none;
       user-select: none;
+      -webkit-user-select: none;
     }
     .card img {
       width: 100%;
@@ -32,41 +43,102 @@
       border-radius: 8px;
       pointer-events: none;
     }
+    .topic {
+      width: 200px;
+      padding: 12px;
+      box-sizing: border-box;
+      background: #4f5fd1;
+      color: white;
+      text-align: center;
+      font-weight: bold;
+      font-size: 20px;
+      border-radius: 14px;
+    }
+    .topic-text {
+      padding: 8px;
+      outline: none;
+      cursor: text;
+      user-select: text;
+      -webkit-user-select: text;
+    }
   </style>
 </head>
 <body>
   <h1>Study Board</h1>
   <input type="file" id="imageInput" accept="image/*" multiple>
-  <div id="board"></div>
+  <div id="board">
+    <svg id="lines"></svg>
+  </div>
 
   <script>
     const input = document.getElementById("imageInput");
     const board = document.getElementById("board");
+    const svg = document.getElementById("lines");
     let topLayer = 1;
     let count = 0;
+    let topic;
+    const links = []; // each entry pairs an image card with its line
 
     input.addEventListener("change", function () {
       for (const file of input.files) {
         addCard(file);
       }
-      input.value = ""; // lets you pick the same file again later
+      input.value = "";
     });
+
+    function createTopic() {
+      topic = document.createElement("div");
+      topic.className = "card topic";
+
+      const text = document.createElement("div");
+      text.className = "topic-text";
+      text.contentEditable = "true";
+      text.textContent = "Click to edit topic";
+      topic.appendChild(text);
+
+      // start in the middle of the board
+      topic.style.left = (board.clientWidth - 200) / 2 + "px";
+      topic.style.top = (board.clientHeight - 80) / 2 + "px";
+
+      board.appendChild(topic);
+      makeDraggable(topic);
+    }
 
     function addCard(file) {
       const card = document.createElement("div");
       card.className = "card";
-
-      // stagger new cards so they don't land on top of each other
       card.style.left = 20 + (count % 5) * 40 + "px";
       card.style.top = 20 + (count % 5) * 40 + "px";
       count++;
 
       const img = document.createElement("img");
       img.src = URL.createObjectURL(file);
+      img.addEventListener("load", updateLines); // card height is only known once the image loads
       card.appendChild(img);
       board.appendChild(card);
-
       makeDraggable(card);
+
+      // the line that connects this card to the topic
+      const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      line.setAttribute("stroke", "#6b7bd6");
+      line.setAttribute("stroke-width", "3");
+      line.setAttribute("stroke-linecap", "round");
+      svg.appendChild(line);
+      links.push({ card: card, line: line });
+
+      updateLines();
+    }
+
+    function updateLines() {
+      if (!topic) return;
+      const tx = topic.offsetLeft + topic.offsetWidth / 2;
+      const ty = topic.offsetTop + topic.offsetHeight / 2;
+      for (const link of links) {
+        link.line.setAttribute("x1", tx);
+        link.line.setAttribute("y1", ty);
+        link.line.setAttribute("x2", link.card.offsetLeft + link.card.offsetWidth / 2);
+        link.line.setAttribute("y2", link.card.offsetTop + link.card.offsetHeight / 2);
+      }
     }
 
     function makeDraggable(card) {
@@ -74,10 +146,11 @@
       let offsetY = 0;
 
       card.addEventListener("pointerdown", function (e) {
+        if (e.target.closest(".topic-text")) return; // let the text be edited, not dragged
         offsetX = e.clientX - card.offsetLeft;
         offsetY = e.clientY - card.offsetTop;
         card.setPointerCapture(e.pointerId);
-        card.style.zIndex = ++topLayer; // bring to front
+        card.style.zIndex = ++topLayer;
         card.style.cursor = "grabbing";
       });
 
@@ -85,13 +158,18 @@
         if (!card.hasPointerCapture(e.pointerId)) return;
         card.style.left = e.clientX - offsetX + "px";
         card.style.top = e.clientY - offsetY + "px";
+        updateLines(); // keep the lines attached while moving
       });
 
       card.addEventListener("pointerup", function (e) {
-        card.releasePointerCapture(e.pointerId);
+        if (card.hasPointerCapture(e.pointerId)) {
+          card.releasePointerCapture(e.pointerId);
+        }
         card.style.cursor = "grab";
       });
     }
+
+    createTopic();
   </script>
 </body>
 </html>
