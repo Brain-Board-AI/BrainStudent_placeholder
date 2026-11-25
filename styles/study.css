@@ -1,0 +1,97 @@
+/* ---------- the Study mode button and bar ---------- */
+.study-btn {
+  padding: 8px 14px;
+  border: none;
+  border-radius: 8px;
+  background: #2f9e6e;
+  color: white;
+  font-size: 14px;
+  cursor: pointer;
+}
+.study-btn:hover { background: #268a5e; }
+body.study-mode .study-btn { background: #555a78; }
+body.study-mode .study-btn:hover { background: #454a66; }
+
+.study-bar {
+  display: none;
+  margin-top: 10px;
+  padding: 8px 12px;
+  background: #eaf7f0;
+  border: 1px solid #bfe3d0;
+  border-radius: 10px;
+  font-size: 13px;
+  color: #355;
+}
+body.study-mode .study-bar { display: flex; }
+#studyProgress { min-width: 150px; font-weight: bold; }
+.study-option { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.study-hint { color: #5a7a6a; }
+
+/* ---------- the board while studying: read-only, with editing controls tucked away ---------- */
+body.study-mode .edit-only { display: none !important; }
+body.study-mode #board { border-style: solid; border-color: #2f9e6e; }
+
+body.study-mode .delete-btn,
+body.study-mode .add-child-btn,
+body.study-mode .resize-handle,
+body.study-mode .replace-btn,
+body.study-mode .controls,
+body.study-mode .color-row,
+body.study-mode .link-select { display: none !important; }
+
+body.study-mode .card { cursor: default; }
+body.study-mode .topic-text,
+body.study-mode .notes { cursor: default; }
+body.study-mode .topic-text:empty::before,
+body.study-mode .notes:empty::before { content: ""; }
+body.study-mode .notes.recall-none { display: none; }
+
+/* ---------- covered boxes ---------- */
+body.study-mode .recall-item {
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+body.study-mode .recall-item:focus-visible {
+  outline: 3px solid #2f9e6e;
+  outline-offset: 2px;
+}
+
+/* notes on an image */
+body.study-mode .notes.recall-hidden { position: relative; }
+body.study-mode .notes.recall-hidden::after {
+  content: "Click to reveal";
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #e8ebfa;
+  color: #5b628f;
+  border-radius: inherit;
+  font: normal 700 13px/1.2 Arial, Helvetica, sans-serif;
+}
+
+/* a sub-topic's name, covered in the topic's own colour */
+body.study-mode .topic-text.recall-hidden { position: relative; }
+body.study-mode .topic-text.recall-hidden::after {
+  content: "Click to reveal";
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--topic-bg, #4f5fd1);
+  color: var(--topic-ink, white);
+  border: 2px dashed var(--topic-ink, white);
+  border-radius: 8px;
+  font: normal 700 12px/1.2 Arial, Helvetica, sans-serif;
+}
+
+/* a small green hint on boxes you have already revealed */
+body.study-mode .notes.recall-revealed { box-shadow: inset 0 0 0 2px rgba(47, 158, 110, 0.5); }
+body.study-mode .topic-text.recall-revealed {
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.8);
+}

@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Study Board</title>
   <link rel="stylesheet" href="styles/editor.css">
+  <link rel="stylesheet" href="styles/study.css">
 </head>
 <body>
   <div id="editorApp">
@@ -21,9 +22,10 @@
       >
     </h1>
     <div class="toolbar">
-      <button id="addTopicBtn">+ Add topic</button>
-      <span>Add images:</span>
-      <input type="file" id="imageInput" accept="image/*" multiple>
+      <button id="studyBtn" class="study-btn" title="Cover the notes and test yourself">Study mode</button>
+      <button id="addTopicBtn" class="edit-only">+ Add topic</button>
+      <span class="edit-only">Add images:</span>
+      <input type="file" id="imageInput" class="edit-only" accept="image/*" multiple>
       <div class="zoom-group">
         <button id="zoomOutBtn" class="tool-btn" title="Zoom out">−</button>
         <span id="zoomLabel">100%</span>
@@ -32,7 +34,18 @@
         <button id="resetBtn" class="tool-btn" title="Back to 100%">Reset</button>
       </div>
     </div>
-    <div class="toolbar project-bar">
+
+    <div class="toolbar study-bar" id="studyBar">
+      <span id="studyProgress" aria-live="polite">Revealed 0 of 0</span>
+      <button id="revealAllBtn" class="tool-btn">Reveal all</button>
+      <button id="hideAllBtn" class="tool-btn">Hide all again</button>
+      <label class="study-option">
+        <input type="checkbox" id="hideNamesBox" checked> Also hide sub-topic names
+      </label>
+      <span class="study-hint">Click a covered box to reveal it. Press Esc to go back to editing.</span>
+    </div>
+
+    <div class="toolbar project-bar edit-only">
       <button id="saveFileBtn" class="tool-btn" title="Download this board as a file">Save project</button>
       <button id="openFileBtn" class="tool-btn" title="Open a board file you saved earlier">Open project</button>
       <button id="newBoardBtn" class="tool-btn" title="Clear the board and start again">New board</button>
@@ -54,7 +67,7 @@
       </div>
       <span id="sizeLabel"></span>
     </div>
-    <p class="hint">Your board saves automatically in this browser. Use Save project to keep a copy as a file. Drag the empty background to move around, pinch or hold Command and scroll to zoom, and click the + on a topic to branch off it. Click inside a topic or notes box to change its font, size, bold and italics. Hover an image to swap it with Replace.</p>
+    <p class="hint edit-only">Your board saves automatically in this browser. Use Save project to keep a copy as a file. Drag the empty background to move around, pinch or hold Command and scroll to zoom, and click the + on a topic to branch off it. Click inside a topic or notes box to change its font, size, bold and italics. Hover an image to swap it with Replace. Press Study mode to test yourself.</p>
 
     <div id="board">
       <div id="world">
@@ -71,5 +84,6 @@
 
   <script src="scripts/storage.js"></script>
   <script src="scripts/editor.js"></script>
+  <script src="scripts/study.js"></script>
 </body>
 </html>
