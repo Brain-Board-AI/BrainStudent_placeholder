@@ -80,26 +80,52 @@
       user-select: none;
       -webkit-user-select: none;
     }
-    .card img {
+
+    /* ---------- image cards: the notes can sit bottom, top, left or right ---------- */
+    .image-card { display: flex; }
+    .pos-bottom { flex-direction: column; }
+    .pos-top { flex-direction: column-reverse; }
+    .pos-right { flex-direction: row; }
+    .pos-left { flex-direction: row-reverse; }
+
+    .main {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .pos-bottom .main, .pos-top .main { flex: 0 0 auto; }
+    .pos-left .main, .pos-right .main { flex: 1 1 0; }
+
+    .main img {
       width: 100%;
       display: block;
-      border-radius: 8px 8px 0 0;
       pointer-events: none;
     }
-    .topic-select {
-      width: 100%;
-      box-sizing: border-box;
-      padding: 6px 8px;
-      border: none;
-      border-top: 1px solid #eee;
-      border-bottom: 1px solid #eee;
+    .controls {
+      display: flex;
+      gap: 4px;
+      padding: 4px;
       background: #fafbff;
-      font-size: 13px;
+      border-top: 1px solid #eee;
+    }
+    .controls select {
+      flex: 1 1 0;
+      min-width: 0;
+      padding: 5px 4px;
+      border: 1px solid #dde1ef;
+      border-radius: 6px;
+      background: white;
+      font-size: 12px;
       cursor: pointer;
     }
+
     .notes {
       padding: 10px;
       min-height: 60px;
+      min-width: 0;
+      box-sizing: border-box;
+      overflow-wrap: anywhere;
       font-size: 14px;
       line-height: 1.4;
       color: #222;
@@ -108,14 +134,25 @@
       cursor: text;
       user-select: text;
       -webkit-user-select: text;
-      border-radius: 0 0 8px 8px;
     }
     .notes:empty::before {
       content: attr(data-placeholder);
       color: #999;
     }
     .notes:focus { background: #f7f8ff; }
+    .pos-left .notes, .pos-right .notes { flex: 0 0 38%; }
 
+    /* rounded corners and a thin divider for each layout */
+    .pos-bottom .main  { border-radius: 8px 8px 0 0; }
+    .pos-bottom .notes { border-radius: 0 0 8px 8px; border-top: 1px solid #eee; }
+    .pos-top .main     { border-radius: 0 0 8px 8px; }
+    .pos-top .notes    { border-radius: 8px 8px 0 0; border-bottom: 1px solid #eee; }
+    .pos-right .main   { border-radius: 8px 0 0 8px; }
+    .pos-right .notes  { border-radius: 0 8px 8px 0; border-left: 1px solid #eee; }
+    .pos-left .main    { border-radius: 0 8px 8px 0; }
+    .pos-left .notes   { border-radius: 8px 0 0 8px; border-right: 1px solid #eee; }
+
+    /* ---------- topic boxes ---------- */
     .topic {
       width: 200px;
       padding: 12px;
@@ -165,6 +202,25 @@
       font-size: 12px;
       cursor: pointer;
     }
+    .add-child-btn {
+      position: absolute;
+      right: -13px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 26px;
+      height: 26px;
+      padding: 0;
+      border: 1px solid #c5cbe0;
+      border-radius: 50%;
+      background: white;
+      color: #333;
+      font-size: 18px;
+      line-height: 22px;
+      cursor: pointer;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+      z-index: 2;
+    }
+    .add-child-btn:hover { background: #eef0fa; }
 
     .resize-handle {
       position: absolute;
@@ -220,7 +276,7 @@
       <button id="resetBtn" class="tool-btn" title="Back to 100%">Reset</button>
     </div>
   </div>
-  <p class="hint">Drag the empty background to move around. Pinch on the trackpad, or hold Command and scroll, to zoom.</p>
+  <p class="hint">Drag the empty background to move around. Pinch on the trackpad, or hold Command and scroll, to zoom. Click the + on the edge of a topic to branch off it.</p>
 
   <div id="board">
     <div id="world">
@@ -239,6 +295,7 @@
     const palette = ["#4f5fd1", "#d14f6b", "#2f9e6e", "#e08a1e", "#8a4fd1", "#1f8fb8"];
     const MIN_ZOOM = 0.2;
     const MAX_ZOOM = 3;
+    const SIDE_WIDTH_FACTOR = 1.6; // cards get wider when the notes move to the side
 
     let zoom = 1;
     let panX = 0;
@@ -246,6 +303,7 @@
     let topLayer = 1;
     let cardCount = 0;
     let topicCount = 0;
+    let rootCount = 0; // only top-level topics use up a palette colour
     let nextTopicId = 1;
     const topics = [];
     const cards = [];
@@ -394,7 +452,7 @@
     });
 
     addTopicBtn.addEventListener("click", function () {
-      createTopic();
+      createTopic(null);
     });
 
     function makeDeleteButton(onClick) {
@@ -421,15 +479,25 @@
       return brightness > 160 ? "#222" : "white";
     }
 
+    // mixes a colour towards white, used to make branch colours from their parent's colour
+    function lighten(hex, amount) {
+      function mix(i) {
+        const c = parseInt(hex.slice(i, i + 2), 16);
+        return Math.round(c + (255 - c) * amount).toString(16).padStart(2, "0");
+      }
+      return "#" + mix(1) + mix(3) + mix(5);
+    }
+
     function topicName(topic) {
       return topic.textEl.textContent.trim() || "Untitled topic";
     }
 
-    function createTopic() {
+    // pass a parent topic to branch off it, or null for a new top-level topic
+    function createTopic(parent) {
       const topic = {
         id: nextTopicId++,
-        color: palette[topicCount % palette.length],
-        parent: null
+        color: parent ? lighten(parent.color, 0.3) : palette[rootCount++ % palette.length],
+        parent: parent || null
       };
 
       const el = document.createElement("div");
@@ -467,14 +535,30 @@
 
       const handle = makeResizeHandle();
 
-      el.append(text, row, parentSelect, handle, makeDeleteButton(function () { deleteTopic(topic); }));
+      // the + on the right edge adds a new topic branching off this one
+      const addChildBtn = document.createElement("button");
+      addChildBtn.className = "add-child-btn";
+      addChildBtn.textContent = "+";
+      addChildBtn.title = "Add a branch";
+      addChildBtn.addEventListener("click", function () { createTopic(topic); });
 
-      // new topics appear in the middle of whatever part of the board you are looking at
-      const offset = (topicCount % 6) * 30;
-      const centreX = (board.clientWidth / 2 - panX) / zoom;
-      const centreY = (board.clientHeight / 2 - panY) / zoom;
-      el.style.left = centreX - 100 + offset + "px";
-      el.style.top = centreY - 60 + offset + "px";
+      el.append(text, row, parentSelect, handle, addChildBtn,
+        makeDeleteButton(function () { deleteTopic(topic); }));
+
+      if (parent) {
+        // branches go to the right of the parent, fanning out above and below as more are added
+        const i = topics.filter(function (t) { return t.parent === parent; }).length;
+        const shift = Math.ceil(i / 2) * (i % 2 === 1 ? 1 : -1) * 150;
+        el.style.left = parent.el.offsetLeft + parent.el.offsetWidth + 100 + "px";
+        el.style.top = parent.el.offsetTop + shift + "px";
+      } else {
+        // top-level topics appear in the middle of whatever part of the board you are looking at
+        const offset = (topicCount % 6) * 30;
+        const centreX = (board.clientWidth / 2 - panX) / zoom;
+        const centreY = (board.clientHeight / 2 - panY) / zoom;
+        el.style.left = centreX - 100 + offset + "px";
+        el.style.top = centreY - 60 + offset + "px";
+      }
 
       topic.el = el;
       topic.textEl = text;
@@ -523,7 +607,7 @@
 
     function addCard(file) {
       const el = document.createElement("div");
-      el.className = "card";
+      el.className = "card image-card pos-bottom";
 
       // new images appear near the top-left of whatever part of the board you are looking at
       el.style.left = -panX / zoom + 20 + (cardCount % 5) * 40 + "px";
@@ -534,7 +618,27 @@
       img.src = URL.createObjectURL(file);
 
       const select = document.createElement("select");
-      select.className = "topic-select";
+      select.title = "Which topic this image belongs to";
+
+      const posSelect = document.createElement("select");
+      posSelect.title = "Where the notes sit";
+      const positions = [
+        ["bottom", "Notes: bottom"],
+        ["top", "Notes: top"],
+        ["left", "Notes: left"],
+        ["right", "Notes: right"]
+      ];
+      for (const p of positions) {
+        posSelect.add(new Option(p[1], p[0]));
+      }
+
+      const controls = document.createElement("div");
+      controls.className = "controls";
+      controls.append(select, posSelect);
+
+      const main = document.createElement("div");
+      main.className = "main";
+      main.append(img, controls);
 
       const notes = document.createElement("div");
       notes.className = "notes";
@@ -551,6 +655,7 @@
         el: el,
         img: img,
         select: select,
+        notesPos: "bottom",
         topic: topics.length ? topics[topics.length - 1] : null
       };
 
@@ -565,7 +670,11 @@
         updateLines();
       });
 
-      el.append(img, select, notes, handle, makeDeleteButton(function () { deleteCard(card); }));
+      posSelect.addEventListener("change", function () {
+        setNotesPosition(card, posSelect.value);
+      });
+
+      el.append(main, notes, handle, makeDeleteButton(function () { deleteCard(card); }));
       world.appendChild(el);
       makeDraggable(el);
       makeResizable(el, handle, 120, 900);
@@ -573,6 +682,24 @@
       cards.push(card);
 
       refreshDropdowns();
+      updateLines();
+    }
+
+    function setNotesPosition(card, pos) {
+      const wasSide = card.notesPos === "left" || card.notesPos === "right";
+      const isSide = pos === "left" || pos === "right";
+      card.notesPos = pos;
+
+      card.el.classList.remove("pos-bottom", "pos-top", "pos-left", "pos-right");
+      card.el.classList.add("pos-" + pos);
+
+      // side notes need room, so widen the card (and shrink it back again afterwards)
+      const width = card.el.offsetWidth;
+      if (isSide && !wasSide) {
+        card.el.style.width = Math.min(900, width * SIDE_WIDTH_FACTOR) + "px";
+      } else if (!isSide && wasSide) {
+        card.el.style.width = Math.max(120, width / SIDE_WIDTH_FACTOR) + "px";
+      }
       updateLines();
     }
 
@@ -697,7 +824,7 @@
     }
 
     applyView();
-    createTopic();
+    createTopic(null);
   </script>
 </body>
 </html>
