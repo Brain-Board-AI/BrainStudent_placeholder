@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -9,441 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-
-  <style>
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    body {
-      font-family: 'DM Sans', sans-serif;
-      background: #f7f7fb;
-      color: #25243a;
-    }
-
-    button, input {
-      font: inherit;
-    }
-
-    .app {
-      display: flex;
-      min-height: 100vh;
-    }
-
-    /* SIDEBAR */
-
-    .sidebar {
-      width: 250px;
-      background: #ffffff;
-      border-right: 1px solid #ececf2;
-      padding: 30px 20px;
-      display: flex;
-      flex-direction: column;
-      flex-shrink: 0;
-    }
-
-    .logo {
-      font-size: 23px;
-      font-weight: 800;
-      letter-spacing: -1px;
-      margin: 0 0 45px 8px;
-    }
-
-    .logo span {
-      color: #7560df;
-    }
-
-    .nav-label {
-      color: #a1a0af;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 1.2px;
-      margin: 0 0 12px 10px;
-    }
-
-    .nav-item {
-      display: flex;
-      align-items: center;
-      gap: 13px;
-      padding: 12px 14px;
-      border-radius: 10px;
-      color: #777687;
-      text-decoration: none;
-      font-size: 14px;
-      font-weight: 600;
-      margin-bottom: 5px;
-      cursor: pointer;
-      border: none;
-      background: transparent;
-      width: 100%;
-      text-align: left;
-    }
-
-    .nav-item.active {
-      background: #f0edff;
-      color: #705bd7;
-    }
-
-    .nav-item:hover {
-      background: #f5f3ff;
-      color: #705bd7;
-    }
-
-    .nav-icon {
-      font-size: 18px;
-      width: 22px;
-      text-align: center;
-    }
-
-    .sidebar-bottom {
-      margin-top: auto;
-    }
-
-    .upgrade-card {
-      background: linear-gradient(140deg, #7863e4, #9a83f1);
-      color: white;
-      padding: 19px;
-      border-radius: 14px;
-      margin-bottom: 22px;
-    }
-
-    .upgrade-card h3 {
-      font-size: 15px;
-      margin-bottom: 8px;
-    }
-
-    .upgrade-card p {
-      font-size: 12px;
-      line-height: 1.6;
-      opacity: .9;
-      margin-bottom: 15px;
-    }
-
-    .upgrade-card button {
-      border: none;
-      background: white;
-      color: #705bd7;
-      font-weight: 700;
-      padding: 10px 14px;
-      border-radius: 8px;
-      cursor: pointer;
-      width: 100%;
-      font-size: 12px;
-    }
-
-    .profile {
-      border-top: 1px solid #eeeeF3;
-      padding: 20px 5px 0;
-      display: flex;
-      align-items: center;
-      gap: 11px;
-    }
-
-    .avatar {
-      width: 37px;
-      height: 37px;
-      background: #eeeaff;
-      color: #705bd7;
-      border-radius: 50%;
-      display: grid;
-      place-items: center;
-      font-weight: 800;
-    }
-
-    .profile-name {
-      font-size: 13px;
-      font-weight: 700;
-    }
-
-    .profile-plan {
-      color: #9998a6;
-      font-size: 11px;
-      margin-top: 3px;
-    }
-
-    /* MAIN CONTENT */
-
-    .main {
-      flex: 1;
-      min-width: 0;
-      padding: 38px 48px;
-      max-width: 1600px;
-    }
-
-    .topbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 43px;
-      gap: 20px;
-    }
-
-    .welcome h1 {
-      font-size: 27px;
-      letter-spacing: -1px;
-      margin-bottom: 7px;
-    }
-
-    .welcome p {
-      color: #92919f;
-      font-size: 14px;
-    }
-
-    .new-project {
-      border: none;
-      background: #7560df;
-      color: white;
-      padding: 13px 19px;
-      border-radius: 9px;
-      font-weight: 700;
-      font-size: 13px;
-      cursor: pointer;
-      box-shadow: 0 5px 14px #7560df30;
-      transition: .2s;
-    }
-
-    .new-project:hover {
-      background: #624ccf;
-      transform: translateY(-2px);
-    }
-
-    /* STORAGE */
-
-    .storage-card {
-      background: white;
-      border: 1px solid #eeeef3;
-      border-radius: 14px;
-      padding: 22px 25px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 25px;
-      margin-bottom: 42px;
-    }
-
-    .storage-info h3 {
-      font-size: 14px;
-      margin-bottom: 6px;
-    }
-
-    .storage-info p {
-      color: #9998a6;
-      font-size: 12px;
-    }
-
-    .storage-right {
-      width: 220px;
-    }
-
-    .storage-numbers {
-      display: flex;
-      justify-content: space-between;
-      font-size: 11px;
-      color: #888797;
-      margin-bottom: 9px;
-    }
-
-    .storage-bar {
-      height: 7px;
-      background: #efedf7;
-      border-radius: 20px;
-      overflow: hidden;
-    }
-
-    .storage-fill {
-      width: 32%;
-      height: 100%;
-      background: #806be5;
-      border-radius: 20px;
-    }
-
-    /* PROJECTS */
-
-    .section-heading {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 19px;
-      gap: 15px;
-    }
-
-    .section-heading h2 {
-      font-size: 19px;
-      letter-spacing: -.5px;
-    }
-
-    .search {
-      border: 1px solid #e9e8ef;
-      background: white;
-      padding: 10px 13px;
-      border-radius: 9px;
-      width: 210px;
-      outline: none;
-      font-size: 12px;
-    }
-
-    .search:focus {
-      border-color: #806be5;
-    }
-
-    .project-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
-      gap: 20px;
-    }
-
-    .project-card {
-      background: white;
-      border: 1px solid #eeeef3;
-      border-radius: 13px;
-      overflow: hidden;
-      cursor: pointer;
-      transition: .2s;
-    }
-
-    .project-card:hover {
-      transform: translateY(-4px);
-      box-shadow: 0 10px 25px #29204412;
-      border-color: #dcd5ff;
-    }
-
-    .project-preview {
-      height: 155px;
-      display: grid;
-      place-items: center;
-      overflow: hidden;
-    }
-
-    .preview-one {
-      background: #f0edff;
-    }
-
-    .preview-two {
-      background: #e9f5f3;
-    }
-
-    .preview-three {
-      background: #fff2e9;
-    }
-
-    .preview-icon {
-      font-size: 45px;
-      opacity: .8;
-    }
-
-    .project-details {
-      padding: 17px;
-    }
-
-    .project-details h3 {
-      font-size: 14px;
-      margin-bottom: 7px;
-    }
-
-    .project-details p {
-      color: #9998a6;
-      font-size: 11px;
-    }
-
-    .project-footer {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-top: 17px;
-    }
-
-    .project-tag {
-      font-size: 10px;
-      font-weight: 700;
-      color: #7560df;
-      background: #f0edff;
-      padding: 5px 9px;
-      border-radius: 5px;
-    }
-
-    .project-date {
-      font-size: 10px;
-      color: #aaa9b5;
-    }
-
-    .empty-state {
-      display: none;
-      text-align: center;
-      padding: 50px 20px;
-      color: #9998a6;
-      font-size: 13px;
-    }
-
-    /* RESPONSIVE */
-
-    @media (max-width: 850px) {
-      .sidebar {
-        width: 205px;
-      }
-
-      .main {
-        padding: 30px 25px;
-      }
-    }
-
-    @media (max-width: 650px) {
-      .sidebar {
-        width: 65px;
-        padding: 22px 9px;
-      }
-
-      .logo {
-        font-size: 0;
-        margin: 0 0 40px;
-        text-align: center;
-      }
-
-      .logo span {
-        font-size: 23px;
-      }
-
-      .nav-label,
-      .nav-text,
-      .upgrade-card,
-      .profile-details {
-        display: none;
-      }
-
-      .nav-item {
-        justify-content: center;
-        padding: 13px 5px;
-      }
-
-      .profile {
-        justify-content: center;
-        padding-top: 15px;
-      }
-
-      .main {
-        padding: 25px 17px;
-      }
-
-      .topbar {
-        align-items: flex-start;
-        flex-direction: column;
-      }
-
-      .storage-card {
-        align-items: flex-start;
-        flex-direction: column;
-      }
-
-      .storage-right {
-        width: 100%;
-      }
-
-      .search {
-        width: 145px;
-      }
-    }
-  </style>
+  <link rel="stylesheet" href="styles/dashboard.css">
 </head>
 
 <body>
@@ -453,21 +18,24 @@
   <!-- SIDEBAR -->
   <aside class="sidebar">
 
-    <div class="logo">Brain<span>Student.</span></div>
+    <div class="logo">
+      <span class="logo-full">Brain<span class="accent">Student.</span></span>
+      <span class="logo-short">B.</span>
+    </div>
 
     <p class="nav-label">WORKSPACE</p>
 
-    <button class="nav-item active">
+    <button class="nav-item active" id="navDashboard">
       <span class="nav-icon">⌂</span>
       <span class="nav-text">Dashboard</span>
     </button>
 
-    <button class="nav-item" onclick="showProjects()">
+    <button class="nav-item" id="navProjects">
       <span class="nav-icon">▦</span>
       <span class="nav-text">My Projects</span>
     </button>
 
-    <button class="nav-item" onclick="alert('Templates coming soon!')">
+    <button class="nav-item" id="navTemplates">
       <span class="nav-icon">▤</span>
       <span class="nav-text">Templates</span>
     </button>
@@ -477,9 +45,7 @@
       <div class="upgrade-card">
         <h3>Unlock your potential</h3>
         <p>Get unlimited projects and more storage with BrainStudent Pro.</p>
-        <button onclick="alert('Subscription options coming soon!')">
-          Explore Pro
-        </button>
+        <button id="exploreProBtn">Explore Pro</button>
       </div>
 
       <div class="profile">
@@ -497,16 +63,12 @@
   <main class="main">
 
     <header class="topbar">
-
       <div class="welcome">
         <h1>Welcome back 👋</h1>
         <p>Your ideas, organised in one place.</p>
       </div>
 
-      <button class="new-project" onclick="createProject()">
-        + Create New Project
-      </button>
-
+      <button class="new-project" id="newProjectBtn">+ Create New Project</button>
     </header>
 
     <!-- STORAGE CARD -->
@@ -514,17 +76,17 @@
 
       <div class="storage-info">
         <h3>Your storage</h3>
-        <p>Keep track of your images, diagrams and uploads.</p>
+        <p>Boards and images are saved in this browser for now.</p>
       </div>
 
       <div class="storage-right">
         <div class="storage-numbers">
-          <span>Example usage</span>
-          <span>640 MB / 2 GB</span>
+          <span>Used</span>
+          <span id="storageText">0 KB / 50 MB</span>
         </div>
 
         <div class="storage-bar">
-          <div class="storage-fill"></div>
+          <div class="storage-fill" id="storageFill"></div>
         </div>
       </div>
 
@@ -540,58 +102,15 @@
           id="searchInput"
           type="text"
           placeholder="Search projects..."
-          oninput="filterProjects()"
+          aria-label="Search projects"
         >
       </div>
 
-      <div class="project-grid" id="projectGrid">
-
-        <article class="project-card" onclick="openProject()">
-          <div class="project-preview preview-one">
-            <span class="preview-icon">🧠</span>
-          </div>
-          <div class="project-details">
-            <h3>Human Bioscience</h3>
-            <p>Mind map · Example project</p>
-            <div class="project-footer">
-              <span class="project-tag">Study</span>
-              <span class="project-date">Recently opened</span>
-            </div>
-          </div>
-        </article>
-
-        <article class="project-card" onclick="openProject()">
-          <div class="project-preview preview-two">
-            <span class="preview-icon">🌱</span>
-          </div>
-          <div class="project-details">
-            <h3>Nutrition & Food Systems</h3>
-            <p>Mind map · Example project</p>
-            <div class="project-footer">
-              <span class="project-tag">University</span>
-              <span class="project-date">Example</span>
-            </div>
-          </div>
-        </article>
-
-        <article class="project-card" onclick="openProject()">
-          <div class="project-preview preview-three">
-            <span class="preview-icon">📚</span>
-          </div>
-          <div class="project-details">
-            <h3>Exam Revision</h3>
-            <p>Mind map · Example project</p>
-            <div class="project-footer">
-              <span class="project-tag">Revision</span>
-              <span class="project-date">Example</span>
-            </div>
-          </div>
-        </article>
-
-      </div>
+      <div class="project-grid" id="projectGrid"></div>
 
       <div class="empty-state" id="emptyState">
-        No projects found. Try another search.
+        <p id="emptyText"></p>
+        <button class="new-project" id="emptyCreateBtn">+ Create your first project</button>
       </div>
 
     </section>
@@ -600,45 +119,8 @@
 
 </div>
 
-<script>
-  // Open the existing mind-mapping editor
-  function openProject() {
-    window.location.href = "editor.html";
-  }
-
-  // Create a new project
-  function createProject() {
-    window.location.href = "editor.html";
-  }
-
-  // Scroll to the projects section
-  function showProjects() {
-    document.getElementById("projects").scrollIntoView({
-      behavior: "smooth"
-    });
-  }
-
-  // Search projects
-  function filterProjects() {
-    const search = document
-      .getElementById("searchInput")
-      .value.toLowerCase();
-
-    const cards = document.querySelectorAll(".project-card");
-    let visible = 0;
-
-    cards.forEach(card => {
-      const matches = card.innerText.toLowerCase().includes(search);
-
-      card.style.display = matches ? "block" : "none";
-
-      if (matches) visible++;
-    });
-
-    document.getElementById("emptyState").style.display =
-      visible === 0 ? "block" : "none";
-  }
-</script>
+<script src="scripts/storage.js"></script>
+<script src="scripts/dashboard.js"></script>
 
 </body>
 </html>
