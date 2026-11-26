@@ -71,15 +71,41 @@
       <button class="new-project" id="newProjectBtn">+ Create New Project</button>
     </header>
 
-    <!-- STORAGE CARD -->
-    <section class="storage-card">
+    <!-- SLIDESHOW + STORAGE -->
+    <div class="hero-row">
 
-      <div class="storage-info">
+      <section class="slideshow" id="slideshow" aria-roledescription="carousel" aria-label="Your boards">
+
+        <div class="slide" id="slide" role="group" aria-roledescription="slide" hidden>
+          <div class="slide-info">
+            <span class="slide-badge" id="slideBadge"></span>
+            <h2 id="slideTitle"></h2>
+            <p class="slide-caption" id="slideCaption"></p>
+            <a class="new-project slide-open" id="slideOpen" href="#">Open board</a>
+
+            <div class="slide-controls">
+              <button class="slide-btn" id="slidePrev" type="button" aria-label="Previous slide">&lsaquo;</button>
+              <div class="slide-dots" id="slideDots"></div>
+              <button class="slide-btn" id="slideNext" type="button" aria-label="Next slide">&rsaquo;</button>
+              <button class="slide-btn slide-pause" id="slidePause" type="button" aria-label="Pause slideshow">Pause</button>
+            </div>
+          </div>
+
+          <a class="slide-image" id="slideImageLink" href="#" tabindex="-1" aria-hidden="true">
+            <img id="slideImage" alt="">
+          </a>
+        </div>
+
+        <div class="slide-empty" id="slideEmpty">
+          <h2>Your boards will appear here</h2>
+          <p>A preview shows up once you've added something to a board.</p>
+        </div>
+
+      </section>
+
+      <section class="storage-card">
         <h3>Your storage</h3>
-        <p>Boards and images are saved in this browser for now.</p>
-      </div>
 
-      <div class="storage-right">
         <div class="storage-numbers">
           <span>Used</span>
           <span id="storageText">0 KB / 50 MB</span>
@@ -88,9 +114,11 @@
         <div class="storage-bar">
           <div class="storage-fill" id="storageFill"></div>
         </div>
-      </div>
 
-    </section>
+        <p class="storage-note">Boards and images are saved in this browser for now.</p>
+      </section>
+
+    </div>
 
     <!-- PROJECT SECTION -->
     <section id="projects">
@@ -117,6 +145,18 @@
 
   </main>
 
+</div>
+
+<!-- NEW PROJECT POP-UP -->
+<div class="modal-backdrop" id="newProjectModal" hidden>
+  <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="newProjectTitle">
+    <div class="modal-header">
+      <h2 id="newProjectTitle">Create a new project</h2>
+      <button class="modal-close" id="modalClose" type="button" aria-label="Close">&times;</button>
+    </div>
+    <p class="modal-sub">Choose a starting point. You can change anything once you're in.</p>
+    <div class="kind-grid" id="kindGrid"></div>
+  </div>
 </div>
 
 <script src="scripts/storage.js"></script>

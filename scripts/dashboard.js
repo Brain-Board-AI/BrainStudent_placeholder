@@ -3,6 +3,24 @@ const FREE_LIMIT_BYTES = 50 * 1024 * 1024;
 const DEFAULT_NAME = "Untitled project";
 const ICONS = ["🧠", "🌱", "📚"];
 
+// The project types shown in the "Create a new project" pop-up.
+// To rename a type or change its description, edit it here. The key (mindmap, study...) is what gets saved.
+const KINDS = {
+  mindmap: { label: "Mind map",     icon: "🧠", desc: "Branch a topic into connected ideas." },
+  study:   { label: "Study board",  icon: "📚", desc: "Pull diagrams, notes and key terms together to revise." },
+  plan:    { label: "Project plan", icon: "🗓️", desc: "Lay out tasks, steps and deadlines for an assignment." },
+  blank:   { label: "Blank canvas", icon: "📄", desc: "Start from nothing and build it your way." }
+};
+const DEFAULT_KIND = "mindmap"; // projects made before types existed count as mind maps
+
+// Slides that aren't the user's own boards, such as example boards. Add them here later.
+// Each one looks like:
+// { badge: "Example", title: "Cell division", caption: "A worked example", image: "images/examples/cells.jpg", href: "editor.html?example=cells", openText: "Open example" }
+const EXAMPLE_SLIDES = [];
+
+const SLIDE_INTERVAL_MS = 5000;
+const MAX_BOARD_SLIDES = 8;
+
 const grid = document.getElementById("projectGrid");
 const searchInput = document.getElementById("searchInput");
 const newProjectBtn = document.getElementById("newProjectBtn");
@@ -12,9 +30,36 @@ const emptyCreateBtn = document.getElementById("emptyCreateBtn");
 const storageText = document.getElementById("storageText");
 const storageFill = document.getElementById("storageFill");
 
+const modal = document.getElementById("newProjectModal");
+const modalClose = document.getElementById("modalClose");
+const kindGrid = document.getElementById("kindGrid");
+
+const slideshowEl = document.getElementById("slideshow");
+const slideEl = document.getElementById("slide");
+const slideEmpty = document.getElementById("slideEmpty");
+const slideBadge = document.getElementById("slideBadge");
+const slideTitle = document.getElementById("slideTitle");
+const slideCaption = document.getElementById("slideCaption");
+const slideOpen = document.getElementById("slideOpen");
+const slideImageLink = document.getElementById("slideImageLink");
+const slideImage = document.getElementById("slideImage");
+const slideDots = document.getElementById("slideDots");
+const slidePrev = document.getElementById("slidePrev");
+const slideNext = document.getElementById("slideNext");
+const slidePause = document.getElementById("slidePause");
+
 let store = null;
 let projects = [];
 let loadFailed = false;
+
+let slides = [];
+let slideIndex = 0;
+let slideTimer = null;
+let slidesPaused = false;      // the user pressed Pause
+let slideHoverPaused = false;  // the mouse or keyboard focus is on the slideshow
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+let lastFocused = null;
 
 // ---------- helpers ----------
 
@@ -45,6 +90,11 @@ function styleFor(id) {
 // only accept a preview picture if it really is a JPEG data URL made by the editor
 function isValidThumb(value) {
   return typeof value === "string" && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(value);
+}
+
+// turns whatever is saved on a project into one of the known types
+function kindOf(value) {
+  return Object.prototype.hasOwnProperty.call(KINDS, value) ? value : DEFAULT_KIND;
 }
 
 // ---------- drawing the page ----------
@@ -98,7 +148,7 @@ function buildCard(project) {
   title.textContent = project.name || DEFAULT_NAME; // textContent, so a name can never run as code
 
   const kind = document.createElement("p");
-  kind.textContent = "Mind map";
+  kind.textContent = KINDS[kindOf(project.kind)].label;
 
   const footer = document.createElement("div");
   footer.className = "project-footer";
@@ -178,25 +228,228 @@ async function loadProjects() {
     loadFailed = true;
   }
   render();
+  renderSlideshow();
 }
 
-// ---------- actions ----------
+// ---------- slideshow ----------
 
-async function createProject() {
+// the boards that have a preview picture (newest first), then any example slides
+function getSlides() {
+  const boardSlides = projects
+    .filter(function (p) { return isValidThumb(p.thumb); })
+    .slice(0, MAX_BOARD_SLIDES)
+    .map(function (p) {
+      return {
+        badge: KINDS[kindOf(p.kind)].label,
+        title: p.name || DEFAULT_NAME,
+        caption: "Last edited: " + formatWhen(p.updated),
+        image: p.thumb,
+        href: "editor.html?project=" + encodeURIComponent(p.id),
+        openText: "Open board"
+      };
+    });
+  return boardSlides.concat(EXAMPLE_SLIDES);
+}
+
+function drawSlide() {
+  const slide = slides[slideIndex];
+  if (!slide) return;
+
+  slideBadge.textContent = slide.badge;
+  slideTitle.textContent = slide.title;
+  slideCaption.textContent = slide.caption;
+  slideOpen.textContent = slide.openText || "Open board";
+  slideOpen.href = slide.href;
+  slideImageLink.href = slide.href;
+  slideImage.src = slide.image;
+  slideImage.alt = "Preview of " + slide.title;
+  slideEl.setAttribute("aria-label", (slideIndex + 1) + " of " + slides.length);
+
+  Array.from(slideDots.children).forEach(function (dot, i) {
+    dot.classList.toggle("active", i === slideIndex);
+    if (i === slideIndex) dot.setAttribute("aria-current", "true");
+    else dot.removeAttribute("aria-current");
+  });
+}
+
+function goToSlide(index, byUser) {
+  if (slides.length === 0) return;
+  slideIndex = (index + slides.length) % slides.length;
+  drawSlide();
+  if (byUser) startAutoplay(); // restart the timer so the slide doesn't change right after a click
+}
+
+function stopAutoplay() {
+  if (slideTimer) {
+    clearInterval(slideTimer);
+    slideTimer = null;
+  }
+}
+
+function startAutoplay() {
+  stopAutoplay();
+  if (slides.length < 2 || slidesPaused || slideHoverPaused || reduceMotion.matches) return;
+  slideTimer = setInterval(function () {
+    goToSlide(slideIndex + 1, false);
+  }, SLIDE_INTERVAL_MS);
+}
+
+function updatePauseButton() {
+  // people who ask their device for less motion never get autoplay, so there's nothing to pause
+  slidePause.hidden = slides.length < 2 || reduceMotion.matches;
+  slidePause.textContent = slidesPaused ? "Play" : "Pause";
+  slidePause.setAttribute("aria-label", slidesPaused ? "Play slideshow" : "Pause slideshow");
+}
+
+function renderSlideshow() {
+  slides = getSlides();
+  if (slideIndex >= slides.length) slideIndex = 0;
+
+  const hasSlides = slides.length > 0;
+  slideEl.hidden = !hasSlides;
+  slideEmpty.hidden = hasSlides;
+  slideshowEl.classList.toggle("has-multiple", slides.length > 1);
+
+  slideDots.replaceChildren();
+  slides.forEach(function (slide, i) {
+    const dot = document.createElement("button");
+    dot.type = "button";
+    dot.className = "slide-dot";
+    dot.setAttribute("aria-label", "Show slide " + (i + 1) + ": " + slide.title);
+    dot.addEventListener("click", function () { goToSlide(i, true); });
+    slideDots.appendChild(dot);
+  });
+
+  drawSlide();
+  updatePauseButton();
+  startAutoplay();
+}
+
+slidePrev.addEventListener("click", function () { goToSlide(slideIndex - 1, true); });
+slideNext.addEventListener("click", function () { goToSlide(slideIndex + 1, true); });
+
+slidePause.addEventListener("click", function () {
+  slidesPaused = !slidesPaused;
+  updatePauseButton();
+  startAutoplay();
+});
+
+// hold still while someone is looking at or using the slideshow
+slideshowEl.addEventListener("mouseenter", function () { slideHoverPaused = true; stopAutoplay(); });
+slideshowEl.addEventListener("mouseleave", function () { slideHoverPaused = false; startAutoplay(); });
+slideshowEl.addEventListener("focusin", function () { slideHoverPaused = true; stopAutoplay(); });
+slideshowEl.addEventListener("focusout", function (e) {
+  if (slideshowEl.contains(e.relatedTarget)) return;
+  slideHoverPaused = false;
+  startAutoplay();
+});
+
+// ---------- "Create a new project" pop-up ----------
+
+// builds the four type cards from KINDS, so there is only one list to keep up to date
+function buildKindCards() {
+  kindGrid.replaceChildren();
+  for (const key of Object.keys(KINDS)) {
+    const kind = KINDS[key];
+
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "kind-card";
+    button.dataset.kind = key;
+
+    const icon = document.createElement("span");
+    icon.className = "kind-icon";
+    icon.setAttribute("aria-hidden", "true");
+    icon.textContent = kind.icon;
+
+    const name = document.createElement("span");
+    name.className = "kind-name";
+    name.textContent = kind.label;
+
+    const desc = document.createElement("span");
+    desc.className = "kind-desc";
+    desc.textContent = kind.desc;
+
+    button.append(icon, name, desc);
+    kindGrid.appendChild(button);
+  }
+}
+
+function openNewProjectModal() {
   if (!store) {
     alert("Saving isn't available in this browser, so projects can't be created here.");
     return;
   }
-  newProjectBtn.disabled = true;
-  emptyCreateBtn.disabled = true;
+  lastFocused = document.activeElement;
+  modal.hidden = false;
+  document.body.classList.add("modal-open");
+  const first = kindGrid.querySelector(".kind-card");
+  if (first) first.focus();
+}
+
+function closeNewProjectModal() {
+  modal.hidden = true;
+  document.body.classList.remove("modal-open");
+  if (lastFocused && typeof lastFocused.focus === "function") lastFocused.focus();
+  lastFocused = null;
+}
+
+function setCreating(busy) {
+  newProjectBtn.disabled = busy;
+  emptyCreateBtn.disabled = busy;
+  for (const button of kindGrid.querySelectorAll(".kind-card")) button.disabled = busy;
+}
+
+kindGrid.addEventListener("click", function (e) {
+  const card = e.target.closest(".kind-card");
+  if (!card) return;
+  createProject(card.dataset.kind);
+});
+
+modalClose.addEventListener("click", closeNewProjectModal);
+
+// clicking the dark area outside the box closes it
+modal.addEventListener("click", function (e) {
+  if (e.target === modal) closeNewProjectModal();
+});
+
+// Escape closes it, and Tab stays inside the box
+modal.addEventListener("keydown", function (e) {
+  if (e.key === "Escape") {
+    closeNewProjectModal();
+    return;
+  }
+  if (e.key !== "Tab") return;
+
+  const focusable = Array.from(modal.querySelectorAll("button:not(:disabled)"));
+  if (focusable.length === 0) return;
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+
+  if (e.shiftKey && document.activeElement === first) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault();
+    first.focus();
+  }
+});
+
+// ---------- actions ----------
+
+async function createProject(kind) {
+  if (!store) {
+    alert("Saving isn't available in this browser, so projects can't be created here.");
+    return;
+  }
+  setCreating(true);
   try {
-    const project = await store.createProject();
+    const project = await store.createProject(null, kindOf(kind));
     window.location.href = "editor.html?project=" + encodeURIComponent(project.id);
   } catch (err) {
     console.error(err);
     alert("Sorry, I couldn't create a project. Please try again.");
-    newProjectBtn.disabled = false;
-    emptyCreateBtn.disabled = false;
+    setCreating(false);
   }
 }
 
@@ -237,8 +490,8 @@ grid.addEventListener("click", function (e) {
   if (button.dataset.action === "delete") deleteProject(project);
 });
 
-newProjectBtn.addEventListener("click", createProject);
-emptyCreateBtn.addEventListener("click", createProject);
+newProjectBtn.addEventListener("click", openNewProjectModal);
+emptyCreateBtn.addEventListener("click", openNewProjectModal);
 searchInput.addEventListener("input", render);
 
 document.getElementById("navProjects").addEventListener("click", function () {
@@ -254,8 +507,8 @@ document.getElementById("exploreProBtn").addEventListener("click", function () {
 // when you come back with the browser's Back button, refresh the list
 window.addEventListener("pageshow", function (e) {
   if (e.persisted && store) {
-    newProjectBtn.disabled = false;
-    emptyCreateBtn.disabled = false;
+    setCreating(false);
+    if (!modal.hidden) closeNewProjectModal();
     loadProjects();
   }
 });
@@ -263,6 +516,7 @@ window.addEventListener("pageshow", function (e) {
 // ---------- start up ----------
 
 async function init() {
+  buildKindCards();
   try {
     await BoardStore.open();
     store = BoardStore;

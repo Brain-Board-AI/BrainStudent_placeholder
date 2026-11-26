@@ -75,11 +75,13 @@ const BoardStore = (function () {
     });
   }
 
-  function createProject(name) {
+  // kind is the type of project the user picked: "mindmap", "study", "plan" or "blank"
+  function createProject(name, kind) {
     const now = Date.now();
     const project = {
       id: newId(),
       name: name || "Untitled project",
+      kind: kind || "mindmap",
       created: now,
       updated: now,
       bytes: 0
