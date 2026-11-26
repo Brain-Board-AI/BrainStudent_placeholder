@@ -32,6 +32,16 @@ function cleanCard(s) {
     width: clamp(num(s.width, 250), 120, 900),
     notes: String(s.notes || ""),
     fmt: cleanFmt(s.fmt, NOTES_DEFAULT),
+    pins: Array.isArray(s.pins) ? s.pins.filter(function (pin) {
+      return pin && typeof pin.label === "string" && pin.label.trim();
+    }).map(function (pin, index) {
+      return {
+        id: String(pin.id == null ? index + 1 : pin.id),
+        label: pin.label.trim().slice(0, 120),
+        x: clamp(num(pin.x, 0), 0, 1),
+        y: clamp(num(pin.y, 0), 0, 1)
+      };
+    }) : [],
     z: num(s.z, 1)
   };
 }

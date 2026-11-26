@@ -68,6 +68,18 @@ h1 { margin-top: 0; }
 }
 .how-to-btn:hover,
 .how-to-btn[aria-expanded="true"] { background: #f1e8fb; }
+.quiz-btn {
+  display: inline-block;
+  padding: 8px 14px;
+  border: none;
+  border-radius: 8px;
+  background: #7251a4;
+  color: white;
+  font-size: 14px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.quiz-btn:hover { background: #5e418c; }
 .image-link-hint {
   position: absolute;
   top: 14px;
@@ -307,6 +319,54 @@ h1 { margin-top: 0; }
   flex: 0 0 auto;
   min-width: 0;
 }
+.image-pin-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.image-area.pin-placement-mode { cursor: crosshair; }
+.image-area.pin-placement-mode img { opacity: 0.82; }
+.image-pin {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.image-pin-dot {
+  display: flex;
+  width: 22px;
+  height: 22px;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: #8a4fd1;
+  color: white;
+  font-size: 11px;
+  font-weight: bold;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.5);
+}
+.image-pin-label {
+  position: absolute;
+  left: calc(100% + 5px);
+  top: 50%;
+  padding: 3px 6px;
+  border: 1px solid #d5c2ee;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.96);
+  color: #442b60;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+  transform: translateY(-50%);
+}
 .image-area .focus-topic-btn {
   left: 6px;
   bottom: 6px;
@@ -359,6 +419,20 @@ h1 { margin-top: 0; }
   display: block;
   flex: 1 1 0;
   min-width: 0;
+}
+.pin-add-btn {
+  flex: 0 0 auto;
+  padding: 5px 7px;
+  border: 1px solid #c5cbe0;
+  border-radius: 6px;
+  background: white;
+  color: #4f5fd1;
+  font-size: 12px;
+  cursor: pointer;
+}
+.pin-add-btn.on {
+  border-color: #8a4fd1;
+  background: #f1e8fb;
 }
 
 .controls select {

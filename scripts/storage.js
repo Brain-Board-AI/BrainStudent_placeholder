@@ -2,18 +2,28 @@
 // Everything lives in the browser's built-in IndexedDB database.
 const BoardStore = (function () {
   const DB_NAME = "study-board-v2";
+  const DB_VERSION = 2;
   let db = null;
 
   function open() {
     if (db) return Promise.resolve(db);
     return new Promise(function (resolve, reject) {
       if (!window.indexedDB) { reject(new Error("IndexedDB not available")); return; }
-      const req = indexedDB.open(DB_NAME, 1);
+      const req = indexedDB.open(DB_NAME, DB_VERSION);
       req.onupgradeneeded = function () {
         const d = req.result;
-        d.createObjectStore("projects", { keyPath: "id" }); // name, dates, size and preview of each project
-        d.createObjectStore("layouts");                     // each project's board layout, keyed by project id
-        d.createObjectStore("images");                      // each project's images, keyed by "projectId:cardId"
+        if (!d.objectStoreNames.contains("projects")) {
+          d.createObjectStore("projects", { keyPath: "id" }); // name, dates, size and preview of each project
+        }
+        if (!d.objectStoreNames.contains("layouts")) {
+          d.createObjectStore("layouts"); // each project's board layout, keyed by project id
+        }
+        if (!d.objectStoreNames.contains("images")) {
+          d.createObjectStore("images"); // each project's images, keyed by "projectId:cardId"
+        }
+        if (!d.objectStoreNames.contains("quizProgress")) {
+          d.createObjectStore("quizProgress", { keyPath: "projectId" });
+        }
       };
       req.onsuccess = function () { db = req.result; resolve(db); };
       req.onerror = function () { reject(req.error); };
@@ -106,10 +116,11 @@ const BoardStore = (function () {
   }
 
   function deleteProject(id) {
-    return run(["projects", "layouts", "images"], "readwrite", function (tx) {
+    return run(["projects", "layouts", "images", "quizProgress"], "readwrite", function (tx) {
       tx.objectStore("projects").delete(id);
       tx.objectStore("layouts").delete(id);
       tx.objectStore("images").delete(imageRange(id));
+      tx.objectStore("quizProgress").delete(id);
     });
   }
 
@@ -143,6 +154,24 @@ const BoardStore = (function () {
       tx.objectStore("layouts").get(id).onsuccess = function (e) {
         done(e.target.result || null);
       };
+    });
+  }
+
+  function getQuizProgress(id) {
+    return run("quizProgress", "readonly", function (tx, done) {
+      tx.objectStore("quizProgress").get(id).onsuccess = function (e) {
+        done(e.target.result || { projectId: id, questions: {} });
+      };
+    });
+  }
+
+  function saveQuizProgress(id, progress) {
+    return run("quizProgress", "readwrite", function (tx) {
+      tx.objectStore("quizProgress").put({
+        projectId: id,
+        questions: progress.questions || {},
+        updated: Date.now()
+      });
     });
   }
 
@@ -198,6 +227,8 @@ const BoardStore = (function () {
     saveLayout: saveLayout,
     setThumbnail: setThumbnail,
     getLayout: getLayout,
+    getQuizProgress: getQuizProgress,
+    saveQuizProgress: saveQuizProgress,
     getImages: getImages,
     setImage: setImage,
     deleteImage: deleteImage,

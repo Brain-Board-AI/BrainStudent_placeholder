@@ -274,6 +274,9 @@ function buildLayout() {
         width: c.el.offsetWidth,
         notes: c.notesEl.innerText,
         fmt: copyFmt(c.fmt),
+        pins: c.pins.map(function (pin) {
+          return { id: pin.id, label: pin.label, x: pin.x, y: pin.y };
+        }),
         z: Number(c.el.style.zIndex) || 1
       };
     }),

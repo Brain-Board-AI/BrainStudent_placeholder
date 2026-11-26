@@ -6,6 +6,13 @@ function showNotFound() {
   document.title = "Project not found | Study Board";
 }
 
+const quizBtn = document.getElementById("quizBtn");
+if (projectId) {
+  quizBtn.href = "quiz.html?project=" + encodeURIComponent(projectId);
+} else {
+  quizBtn.hidden = true;
+}
+
 async function init() {
   applyView();
   syncToolbar();

@@ -428,6 +428,41 @@ function deleteTopic(topic) {
   updateSizeLabel();
 }
 
+function renderImagePins(card) {
+  card.pinLayer.replaceChildren();
+  for (const [index, pin] of card.pins.entries()) {
+    const marker = document.createElement("button");
+    marker.type = "button";
+    marker.className = "image-pin";
+    marker.style.left = pin.x * 100 + "%";
+    marker.style.top = pin.y * 100 + "%";
+    marker.title = "Edit label: " + pin.label;
+    marker.setAttribute("aria-label", "Image label " + pin.label);
+
+    const dot = document.createElement("span");
+    dot.className = "image-pin-dot";
+    dot.textContent = String(index + 1);
+    const label = document.createElement("span");
+    label.className = "image-pin-label";
+    label.textContent = pin.label;
+    marker.append(dot, label);
+    marker.addEventListener("click", function (e) {
+      e.stopPropagation();
+      const value = prompt("Edit label. Leave blank to remove this pin:", pin.label);
+      if (value === null) return;
+      pushHistory();
+      if (value.trim()) {
+        pin.label = value.trim().slice(0, 120);
+      } else {
+        card.pins.splice(index, 1);
+      }
+      renderImagePins(card);
+      scheduleSave();
+    });
+    card.pinLayer.appendChild(marker);
+  }
+}
+
 // "saved" is only used when rebuilding a saved board
 function createCard(dataUrl, saved) {
   if (!saved) pushHistory();
@@ -474,14 +509,21 @@ function createCard(dataUrl, saved) {
 
   const controls = document.createElement("div");
   controls.className = "controls";
-  controls.append(select, posSelect);
+  const pinAddBtn = document.createElement("button");
+  pinAddBtn.type = "button";
+  pinAddBtn.className = "pin-add-btn";
+  pinAddBtn.textContent = "Add label";
+  pinAddBtn.title = "Add a labelled point to this image";
+  controls.append(select, posSelect, pinAddBtn);
 
   const imageArea = document.createElement("div");
   imageArea.className = "image-area";
+  const pinLayer = document.createElement("div");
+  pinLayer.className = "image-pin-layer";
 
   const main = document.createElement("div");
   main.className = "main";
-  imageArea.append(img, replaceBtn);
+  imageArea.append(img, replaceBtn, pinLayer);
   main.append(imageArea, controls);
 
   const notes = document.createElement("div");
@@ -507,6 +549,9 @@ function createCard(dataUrl, saved) {
     notesPos: "bottom",
     dataUrl: dataUrl,
     fmt: saved ? saved.fmt : copyFmt(NOTES_DEFAULT),
+    pins: saved && Array.isArray(saved.pins) ? saved.pins : [],
+    pinLayer: pinLayer,
+    pendingPinLabel: null,
     topic: null
   };
 
@@ -528,6 +573,43 @@ function createCard(dataUrl, saved) {
     setNotesPosition(card, posSelect.value, true);
   });
 
+  pinAddBtn.addEventListener("click", function () {
+    if (card.pendingPinLabel) {
+      card.pendingPinLabel = null;
+      imageArea.classList.remove("pin-placement-mode");
+      pinAddBtn.classList.remove("on");
+      pinAddBtn.textContent = "Add label";
+      return;
+    }
+    const label = prompt("Label for this point:");
+    if (label === null || !label.trim()) return;
+    card.pendingPinLabel = label.trim().slice(0, 120);
+    imageArea.classList.add("pin-placement-mode");
+    pinAddBtn.classList.add("on");
+    pinAddBtn.textContent = "Click image…";
+  });
+
+  imageArea.addEventListener("pointerdown", function (e) {
+    if (!card.pendingPinLabel || (e.target.closest && e.target.closest("button"))) return;
+    const rect = img.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    e.preventDefault();
+    e.stopPropagation();
+    pushHistory();
+    card.pins.push({
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+      label: card.pendingPinLabel,
+      x: Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)),
+      y: Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height))
+    });
+    card.pendingPinLabel = null;
+    imageArea.classList.remove("pin-placement-mode");
+    pinAddBtn.classList.remove("on");
+    pinAddBtn.textContent = "Add label";
+    renderImagePins(card);
+    scheduleSave();
+  });
+
   const focusBtn = document.createElement("button");
   focusBtn.type = "button";
   focusBtn.className = "focus-topic-btn";
@@ -539,6 +621,7 @@ function createCard(dataUrl, saved) {
   });
 
   imageArea.appendChild(focusBtn);
+  renderImagePins(card);
   el.append(main, notes, handle, makeDeleteButton(function () { deleteCard(card); }));
   makeAddMenuButton(el, { kind: "card", id: card.id });
   world.appendChild(el);

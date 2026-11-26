@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quiz | BrainStudent</title>
+  <link rel="stylesheet" href="styles/quiz.css">
+</head>
+<body>
+  <div class="quiz-shell">
+    <header class="quiz-header">
+      <a id="backToBoard" href="index.html">← Back to board</a>
+      <div>
+        <p class="eyebrow">BRAINSTUDENT QUIZ</p>
+        <h1 id="projectTitle">Loading board…</h1>
+      </div>
+      <span class="local-badge">Saved on this device</span>
+    </header>
+
+    <main id="quizApp">
+      <p id="loadingMessage" class="loading-message">Loading your saved board…</p>
+      <section id="errorScreen" class="quiz-panel" hidden>
+        <h2>Couldn't open this board</h2>
+        <p id="errorMessage"></p>
+      </section>
+
+      <section id="startScreen" class="quiz-panel" hidden>
+        <div class="section-title">
+          <div>
+            <p class="eyebrow">PICK A PRACTICE TYPE</p>
+            <h2>What would you like to practise?</h2>
+          </div>
+          <p id="questionSummary" class="muted"></p>
+        </div>
+        <div id="quizModes" class="quiz-modes">
+          <button type="button" class="mode-card" data-mode="multiple">
+            <span class="mode-icon">A/B/C</span>
+            <strong>Multiple choice</strong>
+            <span>Match notes to topics and headings to their text.</span>
+            <small data-count="multiple"></small>
+          </button>
+          <button type="button" class="mode-card" data-mode="typed">
+            <span class="mode-icon">Aa</span>
+            <strong>Type answers</strong>
+            <span>Recall the topic or heading without answer choices.</span>
+            <small data-count="typed"></small>
+          </button>
+          <button type="button" class="mode-card" data-mode="labels">
+            <span class="mode-icon">⌖</span>
+            <strong>Label diagrams</strong>
+            <span>Place or type labels for image pins.</span>
+            <small data-count="labels"></small>
+          </button>
+          <button type="button" class="mode-card" data-mode="flashcards">
+            <span class="mode-icon">↻</span>
+            <strong>Flashcards</strong>
+            <span>Review note headings and their bodies.</span>
+            <small data-count="flashcards"></small>
+          </button>
+          <button type="button" class="mode-card" data-mode="blanks">
+            <span class="mode-icon">___</span>
+            <strong>Fill in the blanks</strong>
+            <span>Complete note text marked with {{double braces}}.</span>
+            <small data-count="blanks"></small>
+          </button>
+          <button type="button" class="mode-card mixed-mode" data-mode="mixed">
+            <span class="mode-icon">✦</span>
+            <strong>Mixed review</strong>
+            <span>Mix multiple choice, diagram labels and blanks.</span>
+            <small data-count="mixed"></small>
+          </button>
+        </div>
+
+        <section class="progress-panel">
+          <div class="section-title">
+            <div>
+              <p class="eyebrow">YOUR PROGRESS</p>
+              <h2>Review and weak topics</h2>
+            </div>
+            <button id="reviewDueBtn" type="button" class="secondary-btn" disabled>Review missed</button>
+          </div>
+          <p id="progressSummary" class="muted">No quiz results yet.</p>
+          <ul id="weakTopics" class="weak-topic-list"></ul>
+          <p id="progressSaveError" class="error-text" role="status" hidden></p>
+        </section>
+      </section>
+
+      <section id="questionScreen" class="quiz-panel" hidden>
+        <div class="question-topbar">
+          <button id="chooseModeBtn" class="secondary-btn" type="button">Quiz choices</button>
+          <span id="currentModeLabel" class="mode-badge"></span>
+          <span id="questionCount" class="muted"></span>
+        </div>
+        <progress id="quizProgress" max="1" value="0"></progress>
+        <h2 id="questionTitle"></h2>
+        <div id="questionContent"></div>
+        <div id="answerArea"></div>
+        <p id="answerFeedback" class="answer-feedback" role="status" aria-live="polite"></p>
+        <p id="questionSaveError" class="error-text" role="status" hidden></p>
+        <div class="question-actions">
+          <button id="checkAnswerBtn" class="primary-btn" type="button">Check answer</button>
+          <button id="continueBtn" class="primary-btn" type="button" hidden>Continue</button>
+        </div>
+      </section>
+
+      <section id="finishedScreen" class="quiz-panel" hidden>
+        <p class="eyebrow">SESSION COMPLETE</p>
+        <h2 id="finishedTitle">Nice work</h2>
+        <p id="finishedSummary"></p>
+        <h3>Topics to review</h3>
+        <ul id="sessionWeakTopics" class="weak-topic-list"></ul>
+        <div class="question-actions">
+          <button id="practiceAgainBtn" class="primary-btn" type="button">Practise again</button>
+          <button id="finishedChoicesBtn" class="secondary-btn" type="button">Quiz choices</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="scripts/storage.js"></script>
+  <script src="scripts/quiz-data.js"></script>
+  <script src="scripts/quiz.js"></script>
+</body>
+</html>
