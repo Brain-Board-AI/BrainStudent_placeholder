@@ -40,11 +40,24 @@ function getItemRef(el) {
   return null;
 }
 
+function sameConnectionEndpoints(a, b) {
+  return (a.from.kind === b.from.kind && a.from.id === b.from.id &&
+      a.to.kind === b.to.kind && a.to.id === b.to.id) ||
+    (a.from.kind === b.to.kind && a.from.id === b.to.id &&
+      a.to.kind === b.from.kind && a.to.id === b.from.id);
+}
+
 function connectionExists(from, to) {
-  return connections.some(function (c) {
-    return c.from.kind === from.kind && c.from.id === from.id &&
-      c.to.kind === to.kind && c.to.id === to.id;
+  const candidate = { from: from, to: to };
+  return connections.some(function (connection) {
+    return sameConnectionEndpoints(connection, candidate);
   });
+}
+
+function removeConnection(connection) {
+  for (let i = connections.length - 1; i >= 0; i--) {
+    if (sameConnectionEndpoints(connections[i], connection)) connections.splice(i, 1);
+  }
 }
 
 let connectionPreview = null;
@@ -87,8 +100,7 @@ function showConnectionToolbar(connection, fromEl, toEl) {
   deleteBtn.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
   deleteBtn.addEventListener("click", function () {
     pushHistory();
-    const index = connections.findIndex(function (c) { return c.id === connection.id; });
-    if (index >= 0) connections.splice(index, 1);
+    removeConnection(connection);
     hideConnectionToolbar();
     scheduleSave();
   });
@@ -108,7 +120,7 @@ function addConnection(from, to) {
   if (!from || !to || (from.kind === to.kind && from.id === to.id)) return;
   if (connectionExists(from, to)) return;
   nextConnectionId = Math.max(nextConnectionId, ...connections.map(function (c) { return c.id; }).concat([0])) + 1;
-  connections.push({ id: nextConnectionId, from: from, to: to, label: "" });
+  connections.push({ id: nextConnectionId, from: from, to: to, label: "", fmt: copyFmt(NOTES_DEFAULT) });
 }
 
 function makeConnectorDot(el) {
@@ -119,7 +131,7 @@ function makeConnectorDot(el) {
   el.appendChild(dot);
 
   dot.addEventListener("pointerdown", function (e) {
-    e.preventTarget = true;
+    e.preventDefault();
     e.stopPropagation();
     dot.setPointerCapture(e.pointerId);
     const rect = el.getBoundingClientRect();
@@ -159,15 +171,6 @@ function makeConnectorDot(el) {
   });
 }
 
-function setLine(line, fromEl, toEl, color) {
-  line.style.display = "";
-  line.setAttribute("x1", fromEl.offsetLeft + fromEl.offsetWidth / 2);
-  line.setAttribute("y1", fromEl.offsetTop + fromEl.offsetHeight / 2);
-  line.setAttribute("x2", toEl.offsetLeft + toEl.offsetWidth / 2);
-  line.setAttribute("y2", toEl.offsetTop + toEl.offsetHeight / 2);
-  line.setAttribute("stroke", color);
-}
-
 function updateLines() {
   for (const line of svg.querySelectorAll(".connection-line")) line.remove();
 
@@ -197,6 +200,7 @@ function updateLines() {
     hit.style.cursor = "pointer";
     hit.addEventListener("pointerdown", function (e) {
       e.stopPropagation();
+      if (activeEl && activeEl.fmtKind === "connection") setActive(null);
       selectedConnectionId = connection.id;
       updateLines();
       showConnectionToolbar(connection, fromEl, toEl);
@@ -212,34 +216,36 @@ function updateLines() {
       text.setAttribute("stroke", "white");
       text.setAttribute("stroke-width", "4");
       text.setAttribute("paint-order", "stroke");
-      text.setAttribute("font-size", "13");
+      text.classList.add("connection-label");
+      text.dataset.connectionId = String(connection.id);
       text.textContent = connection.label;
+      connection.fmt = connection.fmt || copyFmt(NOTES_DEFAULT);
+      text.fmt = connection.fmt;
+      text.fmtKind = "connection";
+      applyFormat(text);
+      text.addEventListener("pointerdown", function (e) {
+        e.stopPropagation();
+        selectedConnectionId = connection.id;
+        setActive(text);
+        updateLines();
+        showConnectionToolbar(connection, fromEl, toEl);
+      });
       group.appendChild(text);
     }
     svg.appendChild(group);
   }
 
-  // Keep structural arrows for newly created items before any custom edit.
-  for (const card of cards) {
-    if (card.topic && !connectionExists({ kind: "topic", id: card.topic.id }, { kind: "card", id: card.id })) {
-      setLine(card.line, card.topic.el, card.el, card.topic.color);
+  if (activeEl && activeEl.fmtKind === "connection" && !activeEl.isConnected) {
+    const refreshed = svg.querySelector(
+      '.connection-label[data-connection-id="' + activeEl.dataset.connectionId + '"]'
+    );
+    if (refreshed) {
+      activeEl.classList.remove("fmt-active");
+      activeEl = refreshed;
+      activeEl.classList.add("fmt-active");
+      syncToolbar();
     } else {
-      card.line.style.display = "none";
-    }
-  }
-
-  for (const note of textNotes) {
-    if (note.topic && !connectionExists({ kind: "topic", id: note.topic.id }, { kind: "note", id: note.id })) {
-      setLine(note.line, note.topic.el, note.el, note.topic.color);
-    } else {
-      note.line.style.display = "none";
-    }
-  }
-  for (const topic of topics) {
-    if (topic.parent && !connectionExists({ kind: "topic", id: topic.parent.id }, { kind: "topic", id: topic.id })) {
-      setLine(topic.line, topic.parent.el, topic.el, topic.color);
-    } else {
-      topic.line.style.display = "none";
+      setActive(null);
     }
   }
 }
@@ -249,8 +255,8 @@ document.addEventListener("keydown", function (e) {
     if (e.target.closest && e.target.closest("[contenteditable='true'], input, textarea")) return;
     e.preventDefault();
     pushHistory();
-    const index = connections.findIndex(function (c) { return c.id === selectedConnectionId; });
-    if (index >= 0) connections.splice(index, 1);
+    const connection = connections.find(function (c) { return c.id === selectedConnectionId; });
+    if (connection) removeConnection(connection);
     hideConnectionToolbar();
     scheduleSave();
   }

@@ -74,7 +74,7 @@ const topics = [];
 const cards = [];         // image cards
 const textNotes = [];     // free-standing notes
 const connections = [];
-const pendingImageLinks = [];
+const pendingBoardLinks = [];
 let pendingImageSource = null;
 const undoStack = [];
 const redoStack = [];
@@ -237,7 +237,8 @@ function buildLayout() {
         id: c.id,
         from: { kind: c.from.kind, id: c.from.id },
         to: { kind: c.to.kind, id: c.to.id },
-        label: c.label
+        label: c.label,
+        fmt: copyFmt(c.fmt)
       };
     }),
     counters: {

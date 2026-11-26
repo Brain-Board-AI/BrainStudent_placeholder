@@ -68,6 +68,7 @@ function syncToolbar() {
   const f = activeEl.fmt;
   formatLabel.textContent = activeEl.fmtKind === "topic" ? "Styling: topic"
     : activeEl.fmtKind === "heading" ? "Styling: heading"
+    : activeEl.fmtKind === "connection" ? "Styling: connection label"
     : "Styling: notes";
   setToolbarEnabled(true);
   fontSelect.value = f.font;
@@ -87,7 +88,7 @@ function setActive(el) {
 }
 
 function refocusActive() {
-  if (activeEl) activeEl.focus({ preventScroll: true });
+  if (activeEl && activeEl.fmtKind !== "connection") activeEl.focus({ preventScroll: true });
 }
 
 // changes the active box's styling, then redraws, saves and updates the bar

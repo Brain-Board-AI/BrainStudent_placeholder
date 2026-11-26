@@ -36,8 +36,8 @@ input.addEventListener("change", async function () {
         updateLines();
         scheduleSave();
       } else {
-        pendingImageLinks.push(card);
-        updateImageLinkHint();
+        pendingBoardLinks.push({ kind: "card", id: card.id, el: card.el });
+        updatePendingLinkHint();
       }
     } catch (err) {
       console.error(err);
@@ -55,35 +55,53 @@ addImageBtn.addEventListener("click", function () {
   input.click();
 });
 
-function updateImageLinkHint() {
+function updatePendingLinkHint() {
   const hint = document.getElementById("imageLinkHint");
   if (!hint) return;
-  hint.hidden = pendingImageLinks.length === 0;
-  hint.textContent = pendingImageLinks.length
-    ? "Click a board item to connect the imported image, or click blank space to leave it unconnected."
+  hint.hidden = pendingBoardLinks.length === 0;
+  hint.textContent = pendingBoardLinks.length
+    ? "Click a board item to connect it, or click blank space to leave it unconnected."
     : "";
 }
 
+function isInsidePendingLinkHint(e) {
+  const hint = document.getElementById("imageLinkHint");
+  if (!hint || hint.hidden) return false;
+  const rect = hint.getBoundingClientRect();
+  return e.clientX >= rect.left && e.clientX <= rect.right &&
+    e.clientY >= rect.top && e.clientY <= rect.bottom;
+}
+
+function forgetPendingBoardLink(kind, id) {
+  for (let i = pendingBoardLinks.length - 1; i >= 0; i--) {
+    if (pendingBoardLinks[i].kind === kind && pendingBoardLinks[i].id === id) {
+      pendingBoardLinks.splice(i, 1);
+    }
+  }
+  updatePendingLinkHint();
+}
+
 board.addEventListener("click", function (e) {
-  const card = pendingImageLinks[0];
-  if (!card) return;
+  const source = pendingBoardLinks[0];
+  if (!source) return;
 
   const target = e.target.closest ? e.target.closest(".topic, .image-card, .note-card") : null;
   if (!target) {
-    pendingImageLinks.shift();
-    updateImageLinkHint();
+    if (isInsidePendingLinkHint(e)) return;
+    pendingBoardLinks.shift();
+    updatePendingLinkHint();
     return;
   }
-  if (target === card.el) return;
+  if (target === source.el) return;
 
   const targetRef = getItemRef(target);
   if (!targetRef) return;
   pushHistory();
-  addConnection(targetRef, { kind: "card", id: card.id });
-  pendingImageLinks.shift();
+  addConnection({ kind: source.kind, id: source.id }, targetRef);
+  pendingBoardLinks.shift();
   updateLines();
   scheduleSave();
-  updateImageLinkHint();
+  updatePendingLinkHint();
 });
 
 // swapping an image: pick a new picture and it takes the old one's place, with the notes kept
@@ -125,7 +143,9 @@ addTopicBtn.addEventListener("click", function () {
 });
 
 addNoteBtn.addEventListener("click", function () {
-  createTextNote(null);
+  const note = createTextNote(null);
+  pendingBoardLinks.push({ kind: "note", id: note.id, el: note.el });
+  updatePendingLinkHint();
 });
 
 function makeDeleteButton(onClick) {
@@ -342,11 +362,6 @@ function createTopic(parent, saved) {
   topic.textEl = text;
   topic.parentSelect = parentSelect;
 
-  topic.line = document.createElementNS("http://www.w3.org/2000/svg", "line");
-  topic.line.setAttribute("stroke-width", "4");
-  topic.line.setAttribute("stroke-linecap", "round");
-  svg.appendChild(topic.line);
-
   topics.push(topic);
   topicCount++;
   if (!saved && topic.parent) {
@@ -405,7 +420,6 @@ function deleteTopic(topic) {
   }
   sizeWatcher.unobserve(topic.el);
   topic.el.remove();
-  topic.line.remove();
   topics.splice(topics.indexOf(topic), 1);
   if (activeEl && !activeEl.isConnected) setActive(null);
   refreshDropdowns();
@@ -446,6 +460,7 @@ function createCard(dataUrl, saved) {
   select.title = "Which topic this image belongs to";
 
   const posSelect = document.createElement("select");
+  posSelect.className = "notes-position-select";
   posSelect.title = "Where the notes sit";
   const positionLabels = [
     ["bottom", "Notes: bottom"],
@@ -461,9 +476,13 @@ function createCard(dataUrl, saved) {
   controls.className = "controls";
   controls.append(select, posSelect);
 
+  const imageArea = document.createElement("div");
+  imageArea.className = "image-area";
+
   const main = document.createElement("div");
   main.className = "main";
-  main.append(img, replaceBtn, controls);
+  imageArea.append(img, replaceBtn);
+  main.append(imageArea, controls);
 
   const notes = document.createElement("div");
   notes.className = "notes";
@@ -498,11 +517,6 @@ function createCard(dataUrl, saved) {
     replaceInput.click();
   });
 
-  card.line = document.createElementNS("http://www.w3.org/2000/svg", "line");
-  card.line.setAttribute("stroke-width", "3");
-  card.line.setAttribute("stroke-linecap", "round");
-  svg.appendChild(card.line);
-
   select.addEventListener("change", function () {
     const topicId = Number(select.value);
     card.topic = topics.find(function (t) { return t.id === topicId; }) || null;
@@ -524,7 +538,8 @@ function createCard(dataUrl, saved) {
     focusItem(el);
   });
 
-  el.append(main, notes, handle, focusBtn, makeDeleteButton(function () { deleteCard(card); }));
+  imageArea.appendChild(focusBtn);
+  el.append(main, notes, handle, makeDeleteButton(function () { deleteCard(card); }));
   makeAddMenuButton(el, { kind: "card", id: card.id });
   world.appendChild(el);
   makeConnectorDot(el);
@@ -576,13 +591,13 @@ function setNotesPosition(card, pos, adjustWidth) {
 
 function deleteCard(card) {
   pushHistory();
+  forgetPendingBoardLink("card", card.id);
   for (let i = connections.length - 1; i >= 0; i--) {
     if ((connections[i].from.kind === "card" && connections[i].from.id === card.id) ||
         (connections[i].to.kind === "card" && connections[i].to.id === card.id)) connections.splice(i, 1);
   }
   sizeWatcher.unobserve(card.el);
   card.el.remove();
-  card.line.remove();
   cards.splice(cards.indexOf(card), 1);
   if (activeEl && !activeEl.isConnected) setActive(null);
   if (canSave) {
@@ -603,7 +618,7 @@ function createTextNote(saved, connectedFrom) {
     topic: saved ? null
       : connectedFrom
         ? connectedFrom.kind === "topic" ? topics.find(function (topic) { return topic.id === connectedFrom.id; }) || null : null
-        : topics.length ? topics[topics.length - 1] : null
+        : null
   };
 
   const el = document.createElement("div");
@@ -678,11 +693,6 @@ function createTextNote(saved, connectedFrom) {
   note.bodyEl = body;
   note.select = select;
 
-  note.line = document.createElementNS("http://www.w3.org/2000/svg", "line");
-  note.line.setAttribute("stroke-width", "3");
-  note.line.setAttribute("stroke-linecap", "round");
-  svg.appendChild(note.line);
-
   el.append(grip, heading, body, controls, handle,
     makeDeleteButton(function () { deleteTextNote(note); }));
   makeAddMenuButton(el, { kind: "note", id: note.id });
@@ -711,13 +721,13 @@ function createTextNote(saved, connectedFrom) {
 
 function deleteTextNote(note) {
   pushHistory();
+  forgetPendingBoardLink("note", note.id);
   for (let i = connections.length - 1; i >= 0; i--) {
     if ((connections[i].from.kind === "note" && connections[i].from.id === note.id) ||
         (connections[i].to.kind === "note" && connections[i].to.id === note.id)) connections.splice(i, 1);
   }
   sizeWatcher.unobserve(note.el);
   note.el.remove();
-  note.line.remove();
   textNotes.splice(textNotes.indexOf(note), 1);
   if (activeEl && !activeEl.isConnected) setActive(null);
   scheduleSave();

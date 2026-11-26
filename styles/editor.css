@@ -55,10 +55,25 @@ h1 { margin-top: 0; }
 }
 #addImageBtn:hover { background: #7540b5; }
 .image-link-hint {
-  margin: 6px 0 0;
-  font-size: 13px;
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  z-index: 100;
+  max-width: calc(100% - 32px);
+  padding: 12px 18px;
+  border: 1px solid #d5c2ee;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.96);
   color: #69419a;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.18);
+  transform: translateX(-50%);
+  pointer-events: none;
 }
+.image-link-hint[hidden] { display: none; }
 .zoom-group { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 .tool-btn {
   padding: 6px 10px;
@@ -145,6 +160,8 @@ h1 { margin-top: 0; }
 .connection-line line { pointer-events: stroke; cursor: pointer; }
 .connection-line .connection-hit { stroke: transparent; stroke-width: 14; pointer-events: stroke; }
 .connection-line:hover .connection-visible { stroke-width: 6; }
+.connection-line .connection-label { pointer-events: all; cursor: pointer; }
+.connection-label.fmt-active { paint-order: stroke; stroke: white; stroke-width: 4; }
 
 .card {
   position: absolute;
@@ -200,8 +217,10 @@ h1 { margin-top: 0; }
 }
 .focus-topic-btn {
   position: absolute;
-  right: 24px;
-  top: 6px;
+  left: 24px;
+  bottom: 6px;
+  top: auto;
+  right: auto;
   z-index: 21;
   width: 30px;
   height: 30px;
@@ -231,6 +250,15 @@ h1 { margin-top: 0; }
   flex-direction: column;
   min-width: 0;
   overflow: hidden;
+}
+.image-area {
+  position: relative;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+.image-area .focus-topic-btn {
+  left: 6px;
+  bottom: 6px;
 }
 .pos-bottom .main, .pos-top .main { flex: 0 0 auto; }
 .pos-left .main, .pos-right .main { flex: 1 1 0; }
@@ -276,6 +304,11 @@ h1 { margin-top: 0; }
 .controls select,
 .link-select,
 .topic .link-select { display: none; }
+.controls .notes-position-select {
+  display: block;
+  flex: 1 1 0;
+  min-width: 0;
+}
 
 .controls select {
   flex: 1 1 0;

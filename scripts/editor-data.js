@@ -52,22 +52,19 @@ function cleanTextNote(s) {
 }
 
 function clearBoard() {
-  pendingImageLinks.length = 0;
-  updateImageLinkHint();
+  pendingBoardLinks.length = 0;
+  updatePendingLinkHint();
   for (const t of topics) {
     sizeWatcher.unobserve(t.el);
     t.el.remove();
-    t.line.remove();
   }
   for (const c of cards) {
     sizeWatcher.unobserve(c.el);
     c.el.remove();
-    c.line.remove();
   }
   for (const n of textNotes) {
     sizeWatcher.unobserve(n.el);
     n.el.remove();
-    n.line.remove();
   }
   topics.length = 0;
   cards.length = 0;
@@ -143,27 +140,31 @@ function restoreBoard(data, images) {
     if (Array.isArray(data.connections)) {
       for (const raw of data.connections) {
         if (!raw || !raw.from || !raw.to) continue;
+        const from = { kind: raw.from.kind, id: num(raw.from.id, 0) };
+        const to = { kind: raw.to.kind, id: num(raw.to.id, 0) };
+        if (connectionExists(from, to)) continue;
         connections.push({
           id: num(raw.id, nextConnectionId++),
-          from: { kind: raw.from.kind, id: num(raw.from.id, 0) },
-          to: { kind: raw.to.kind, id: num(raw.to.id, 0) },
-          label: String(raw.label || "").slice(0, 120)
+          from: from,
+          to: to,
+          label: String(raw.label || "").slice(0, 120),
+          fmt: cleanFmt(raw.fmt, NOTES_DEFAULT)
         });
       }
     } else {
       for (const topic of topics) {
         if (topic.parent) {
-          connections.push({ id: nextConnectionId++, from: { kind: "topic", id: topic.parent.id }, to: { kind: "topic", id: topic.id }, label: "" });
+          connections.push({ id: nextConnectionId++, from: { kind: "topic", id: topic.parent.id }, to: { kind: "topic", id: topic.id }, label: "", fmt: copyFmt(NOTES_DEFAULT) });
         }
       }
       for (const card of cards) {
         if (card.topic) {
-          connections.push({ id: nextConnectionId++, from: { kind: "topic", id: card.topic.id }, to: { kind: "card", id: card.id }, label: "" });
+          connections.push({ id: nextConnectionId++, from: { kind: "topic", id: card.topic.id }, to: { kind: "card", id: card.id }, label: "", fmt: copyFmt(NOTES_DEFAULT) });
         }
       }
       for (const note of textNotes) {
         if (note.topic) {
-          connections.push({ id: nextConnectionId++, from: { kind: "topic", id: note.topic.id }, to: { kind: "note", id: note.id }, label: "" });
+          connections.push({ id: nextConnectionId++, from: { kind: "topic", id: note.topic.id }, to: { kind: "note", id: note.id }, label: "", fmt: copyFmt(NOTES_DEFAULT) });
         }
       }
     }
@@ -293,6 +294,7 @@ let panOriginY = 0;
 
 board.addEventListener("pointerdown", function (e) {
   if (e.target.closest(".card")) return; // cards handle their own dragging
+  if (isInsidePendingLinkHint(e)) return;
   // leave the board's own resize corner alone
   const rect = board.getBoundingClientRect();
   if (e.clientX > rect.right - 24 && e.clientY > rect.bottom - 24) return;
