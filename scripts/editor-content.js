@@ -58,6 +58,11 @@ addImageBtn.addEventListener("click", function () {
 function updatePendingLinkHint() {
   const hint = document.getElementById("imageLinkHint");
   if (!hint) return;
+  if (world.classList.contains("topic-focus-mode")) {
+    hint.hidden = false;
+    hint.textContent = "Press Esc to leave magnification.";
+    return;
+  }
   hint.hidden = pendingBoardLinks.length === 0;
   hint.textContent = pendingBoardLinks.length
     ? "Click a board item to connect it, or click blank space to leave it unconnected."
@@ -328,7 +333,7 @@ function createTopic(parent, saved) {
   focusBtn.type = "button";
   focusBtn.className = "focus-topic-btn";
   focusBtn.textContent = "⌕";
-  focusBtn.title = "Focus this topic and connected items";
+  focusBtn.title = "Magnify this topic and directly connected items";
   focusBtn.addEventListener("click", function (e) {
     e.stopPropagation();
     focusTopic(topic);
@@ -614,7 +619,7 @@ function createCard(dataUrl, saved) {
   focusBtn.type = "button";
   focusBtn.className = "focus-topic-btn";
   focusBtn.textContent = "⌕";
-  focusBtn.title = "Magnify this image and connected items";
+  focusBtn.title = "Magnify this image and directly connected items";
   focusBtn.addEventListener("click", function (e) {
     e.stopPropagation();
     focusItem(el);

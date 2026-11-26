@@ -264,19 +264,14 @@ document.addEventListener("keydown", function (e) {
 
 let topicFocus = null;
 
-function connectedItems(topic) {
-  const ids = new Set();
-  const kind = topic.kind || "topic";
-  ids.add(kind + ":" + topic.id);
-  let changed = true;
-  while (changed) {
-    changed = false;
-    for (const connection of connections) {
-      const a = connection.from.kind + ":" + connection.from.id;
-      const b = connection.to.kind + ":" + connection.to.id;
-      if (ids.has(a) && !ids.has(b)) { ids.add(b); changed = true; }
-      if (ids.has(b) && !ids.has(a)) { ids.add(a); changed = true; }
-    }
+function directlyConnectedItems(item) {
+  const selected = (item.kind || "topic") + ":" + item.id;
+  const ids = new Set([selected]);
+  for (const connection of connections) {
+    const from = connection.from.kind + ":" + connection.from.id;
+    const to = connection.to.kind + ":" + connection.to.id;
+    if (from === selected) ids.add(to);
+    else if (to === selected) ids.add(from);
   }
   return ids;
 }
@@ -286,8 +281,9 @@ function focusItem(item) {
   const itemRef = getItemRef(item);
   if (!itemRef) return;
   topicFocus = { topic: itemRef, zoom: zoom, panX: panX, panY: panY };
-  const ids = connectedItems(itemRef);
+  const ids = directlyConnectedItems(itemRef);
   world.classList.add("topic-focus-mode");
+  updatePendingLinkHint();
   for (const el of world.querySelectorAll(".topic, .image-card, .note-card")) {
     const ref = getItemRef(el);
     el.classList.toggle("topic-focus-dim", !!ref && !ids.has(ref.kind + ":" + ref.id));
@@ -325,6 +321,7 @@ function focusTopic(topic) {
 function exitTopicFocus() {
   if (!topicFocus) return;
   world.classList.remove("topic-focus-mode");
+  updatePendingLinkHint();
   for (const el of world.querySelectorAll(".topic-focus-dim")) el.classList.remove("topic-focus-dim");
   zoom = topicFocus.zoom;
   panX = topicFocus.panX;
