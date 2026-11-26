@@ -75,6 +75,7 @@ const cards = [];         // image cards
 const textNotes = [];     // free-standing notes
 const connections = [];
 const pendingImageLinks = [];
+let pendingImageSource = null;
 const undoStack = [];
 const redoStack = [];
 const MAX_HISTORY = 50;

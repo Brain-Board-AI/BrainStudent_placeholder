@@ -25,12 +25,20 @@ function downscaleImage(file) {
 input.addEventListener("change", async function () {
   const files = Array.from(input.files);
   input.value = "";
+  const connectedFrom = pendingImageSource;
+  pendingImageSource = null;
   for (const file of files) {
     try {
       const dataUrl = await downscaleImage(file);
       const card = createCard(dataUrl, null);
-      pendingImageLinks.push(card);
-      updateImageLinkHint();
+      if (connectedFrom) {
+        addConnection(connectedFrom, { kind: "card", id: card.id });
+        updateLines();
+        scheduleSave();
+      } else {
+        pendingImageLinks.push(card);
+        updateImageLinkHint();
+      }
     } catch (err) {
       console.error(err);
       alert("Sorry, I couldn't read \"" + file.name + "\". Try a JPG or PNG.");
@@ -38,7 +46,12 @@ input.addEventListener("change", async function () {
   }
 });
 
+input.addEventListener("cancel", function () {
+  pendingImageSource = null;
+});
+
 addImageBtn.addEventListener("click", function () {
+  pendingImageSource = null;
   input.click();
 });
 
@@ -141,6 +154,82 @@ function addTopicConnectedTo(el, ref) {
   topic.textEl.focus({ preventScroll: true });
 }
 
+function makeAddMenuButton(el, ref) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "add-child-btn";
+  button.textContent = "+";
+  button.title = "Add an item connected to this one";
+  button.setAttribute("aria-haspopup", "menu");
+  button.setAttribute("aria-expanded", "false");
+
+  const menu = document.createElement("div");
+  menu.className = "add-item-menu";
+  menu.setAttribute("role", "menu");
+  menu.hidden = true;
+
+  function closeMenu() {
+    menu.hidden = true;
+    button.setAttribute("aria-expanded", "false");
+  }
+
+  const options = [
+    ["Add image", function () {
+      pendingImageSource = ref;
+      input.click();
+    }],
+    ["Add topic", function () {
+      if (ref.kind === "topic") {
+        const parent = topics.find(function (topic) { return topic.id === ref.id; });
+        if (parent) createTopic(parent, null);
+      } else {
+        addTopicConnectedTo(el, ref);
+      }
+    }],
+    ["Add note", function () {
+      createTextNote(null, ref);
+    }]
+  ];
+
+  for (const option of options) {
+    const menuButton = document.createElement("button");
+    menuButton.type = "button";
+    menuButton.textContent = option[0];
+    menuButton.setAttribute("role", "menuitem");
+    menuButton.addEventListener("click", function (e) {
+      e.stopPropagation();
+      closeMenu();
+      option[1]();
+    });
+    menu.appendChild(menuButton);
+  }
+
+  button.addEventListener("click", function (e) {
+    e.stopPropagation();
+    const shouldOpen = menu.hidden;
+    for (const openMenu of document.querySelectorAll(".add-item-menu")) {
+      openMenu.hidden = true;
+      const owner = openMenu.parentElement.querySelector(".add-child-btn");
+      if (owner) owner.setAttribute("aria-expanded", "false");
+    }
+    menu.hidden = !shouldOpen;
+    button.setAttribute("aria-expanded", String(shouldOpen));
+  });
+
+  menu.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+  el.append(button, menu);
+  return button;
+}
+
+document.addEventListener("pointerdown", function (e) {
+  if (e.target.closest && e.target.closest(".add-item-menu, .add-child-btn")) return;
+  for (const menu of document.querySelectorAll(".add-item-menu")) {
+    menu.hidden = true;
+    const owner = menu.parentElement.querySelector(".add-child-btn");
+    if (owner) owner.setAttribute("aria-expanded", "false");
+  }
+});
+
 function textColorFor(hex) {
   const r = parseInt(hex.slice(1, 3), 16);
   const g = parseInt(hex.slice(3, 5), 16);
@@ -215,16 +304,6 @@ function createTopic(parent, saved) {
 
   const handle = makeResizeHandle();
 
-  const addBtn = document.createElement("button");
-  addBtn.type = "button";
-  addBtn.className = "add-child-btn";
-  addBtn.textContent = "+";
-  addBtn.title = "Add a connected topic";
-  addBtn.addEventListener("click", function (e) {
-    e.stopPropagation();
-    addTopicConnectedTo(el, { kind: "note", id: note.id });
-  });
-
   const focusBtn = document.createElement("button");
   focusBtn.type = "button";
   focusBtn.className = "focus-topic-btn";
@@ -235,15 +314,9 @@ function createTopic(parent, saved) {
     focusTopic(topic);
   });
 
-  // the + on the right edge adds a new topic branching off this one
-  const addChildBtn = document.createElement("button");
-  addChildBtn.className = "add-child-btn";
-  addChildBtn.textContent = "+";
-  addChildBtn.title = "Add a branch";
-  addChildBtn.addEventListener("click", function () { createTopic(topic, null); });
-
-  el.append(text, row, parentSelect, handle, addChildBtn, focusBtn,
+  el.append(text, row, parentSelect, handle, focusBtn,
     makeDeleteButton(function () { deleteTopic(topic); }));
+  makeAddMenuButton(el, { kind: "topic", id: topic.id });
 
   if (saved) {
     el.style.left = saved.left + "px";
@@ -441,16 +514,6 @@ function createCard(dataUrl, saved) {
     setNotesPosition(card, posSelect.value, true);
   });
 
-  const addBtn = document.createElement("button");
-  addBtn.type = "button";
-  addBtn.className = "add-child-btn";
-  addBtn.textContent = "+";
-  addBtn.title = "Add a connected topic";
-  addBtn.addEventListener("click", function (e) {
-    e.stopPropagation();
-    addTopicConnectedTo(el, { kind: "card", id: card.id });
-  });
-
   const focusBtn = document.createElement("button");
   focusBtn.type = "button";
   focusBtn.className = "focus-topic-btn";
@@ -461,7 +524,8 @@ function createCard(dataUrl, saved) {
     focusItem(el);
   });
 
-  el.append(main, notes, handle, addBtn, focusBtn, makeDeleteButton(function () { deleteCard(card); }));
+  el.append(main, notes, handle, focusBtn, makeDeleteButton(function () { deleteCard(card); }));
+  makeAddMenuButton(el, { kind: "card", id: card.id });
   world.appendChild(el);
   makeConnectorDot(el);
   makeDraggable(el);
@@ -530,13 +594,16 @@ function deleteCard(card) {
 
 // a free-standing note: an optional heading, a body, and an optional link to a topic.
 // "saved" is only used when rebuilding a saved board.
-function createTextNote(saved) {
+function createTextNote(saved, connectedFrom) {
   if (!saved) pushHistory();
   const note = {
     id: saved ? saved.id : nextNoteId++,
     headingFmt: saved ? saved.headingFmt : copyFmt(HEADING_DEFAULT),
     bodyFmt: saved ? saved.bodyFmt : copyFmt(NOTES_DEFAULT),
-    topic: (!saved && topics.length) ? topics[topics.length - 1] : null
+    topic: saved ? null
+      : connectedFrom
+        ? connectedFrom.kind === "topic" ? topics.find(function (topic) { return topic.id === connectedFrom.id; }) || null : null
+        : topics.length ? topics[topics.length - 1] : null
   };
 
   const el = document.createElement("div");
@@ -606,16 +673,6 @@ function createTextNote(saved) {
 
   const handle = makeResizeHandle();
 
-  const addBtn = document.createElement("button");
-  addBtn.type = "button";
-  addBtn.className = "add-child-btn";
-  addBtn.textContent = "+";
-  addBtn.title = "Add a connected topic";
-  addBtn.addEventListener("click", function (e) {
-    e.stopPropagation();
-    addTopicConnectedTo(el, { kind: "note", id: note.id });
-  });
-
   note.el = el;
   note.headingEl = heading;
   note.bodyEl = body;
@@ -626,8 +683,9 @@ function createTextNote(saved) {
   note.line.setAttribute("stroke-linecap", "round");
   svg.appendChild(note.line);
 
-  el.append(grip, heading, body, controls, handle, addBtn,
+  el.append(grip, heading, body, controls, handle,
     makeDeleteButton(function () { deleteTextNote(note); }));
+  makeAddMenuButton(el, { kind: "note", id: note.id });
   world.appendChild(el);
   makeConnectorDot(el);
   makeDraggable(el);
@@ -636,6 +694,9 @@ function createTextNote(saved) {
   textNotes.push(note);
   if (!saved && note.topic) {
     addConnection({ kind: "topic", id: note.topic.id }, { kind: "note", id: note.id });
+  }
+  if (!saved && connectedFrom && connectedFrom.kind !== "topic") {
+    addConnection(connectedFrom, { kind: "note", id: note.id });
   }
 
   if (!saved) {
