@@ -40,6 +40,137 @@ function getItemRef(el) {
   return null;
 }
 
+const lassoButton = document.getElementById("lassoBtn");
+const lassoOverlay = document.getElementById("lassoOverlay");
+const lassoPolygon = document.getElementById("lassoPolygon");
+let lassoMode = false;
+let lassoPointerId = null;
+let lassoPoints = [];
+
+function setLassoMode(enabled) {
+  lassoMode = enabled;
+  lassoButton.classList.toggle("on", enabled);
+  lassoButton.setAttribute("aria-pressed", String(enabled));
+  board.classList.toggle("lasso-active", enabled);
+  if (!enabled) {
+    lassoPointerId = null;
+    lassoPoints = [];
+    lassoOverlay.hidden = true;
+  }
+}
+
+function clearLassoSelection() {
+  for (const item of selectedItems) item.classList.remove("lasso-selected");
+  selectedItems.clear();
+  if (activeEl) setActive(null);
+  syncToolbar();
+}
+
+function lassoPoint(e) {
+  const rect = board.getBoundingClientRect();
+  return { x: e.clientX - rect.left - board.clientLeft, y: e.clientY - rect.top - board.clientTop };
+}
+
+function drawLasso() {
+  lassoOverlay.setAttribute("viewBox", "0 0 " + board.clientWidth + " " + board.clientHeight);
+  lassoPolygon.setAttribute("points", lassoPoints.map(function (point) {
+    return point.x + "," + point.y;
+  }).join(" "));
+}
+
+function pointInLasso(x, y, points) {
+  let inside = false;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    const a = points[i];
+    const b = points[j];
+    const crosses = (a.y > y) !== (b.y > y) &&
+      x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x;
+    if (crosses) inside = !inside;
+  }
+  return inside;
+}
+
+function beginLasso(e) {
+  if (!lassoMode || e.button !== 0) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (activeEl) setActive(null);
+  lassoPointerId = e.pointerId;
+  lassoPoints = [lassoPoint(e)];
+  lassoOverlay.hidden = false;
+  drawLasso();
+  board.setPointerCapture(e.pointerId);
+}
+
+function updateLasso(e) {
+  if (!lassoMode || e.pointerId !== lassoPointerId) return;
+  const point = lassoPoint(e);
+  const previous = lassoPoints[lassoPoints.length - 1];
+  if (Math.hypot(point.x - previous.x, point.y - previous.y) < 4) return;
+  lassoPoints.push(point);
+  drawLasso();
+}
+
+function finishLasso(e) {
+  if (!lassoMode || e.pointerId !== lassoPointerId) return;
+  updateLasso(e);
+  const points = lassoPoints.slice();
+  if (board.hasPointerCapture(e.pointerId)) board.releasePointerCapture(e.pointerId);
+  lassoPointerId = null;
+  lassoPoints = [];
+  lassoOverlay.hidden = true;
+
+  clearLassoSelection();
+  if (points.length >= 3) {
+    const area = points.reduce(function (sum, point, index) {
+      const next = points[(index + 1) % points.length];
+      return sum + point.x * next.y - next.x * point.y;
+    }, 0);
+    if (Math.abs(area) >= 16) {
+      const boardRect = board.getBoundingClientRect();
+      for (const item of world.querySelectorAll(".topic, .image-card, .note-card")) {
+        const rect = item.getBoundingClientRect();
+        const x = (rect.left + rect.right) / 2 - boardRect.left - board.clientLeft;
+        const y = (rect.top + rect.bottom) / 2 - boardRect.top - board.clientTop;
+        if (pointInLasso(x, y, points)) {
+          selectedItems.add(item);
+          item.classList.add("lasso-selected");
+        }
+      }
+    }
+  }
+  syncToolbar();
+  setLassoMode(false);
+}
+
+function cancelLasso() {
+  if (lassoPointerId !== null && board.hasPointerCapture(lassoPointerId)) {
+    board.releasePointerCapture(lassoPointerId);
+  }
+  setLassoMode(false);
+}
+
+lassoButton.addEventListener("click", function () {
+  if (lassoMode) cancelLasso();
+  else setLassoMode(true);
+});
+board.addEventListener("pointerdown", beginLasso, true);
+board.addEventListener("pointermove", updateLasso);
+board.addEventListener("pointerup", finishLasso);
+board.addEventListener("pointercancel", cancelLasso);
+document.getElementById("studyBtn").addEventListener("click", function () {
+  if (lassoMode || selectedItems.size) {
+    cancelLasso();
+    clearLassoSelection();
+  }
+});
+new MutationObserver(function () {
+  if (document.body.classList.contains("study-mode")) {
+    cancelLasso();
+    clearLassoSelection();
+  }
+}).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+
 function sameConnectionEndpoints(a, b) {
   return (a.from.kind === b.from.kind && a.from.id === b.from.id &&
       a.to.kind === b.to.kind && a.to.id === b.to.id) ||
@@ -251,6 +382,11 @@ function updateLines() {
 }
 
 document.addEventListener("keydown", function (e) {
+  if (e.key === "Escape" && lassoMode) {
+    e.preventDefault();
+    cancelLasso();
+    return;
+  }
   if ((e.key === "Delete" || e.key === "Backspace") && selectedConnectionId !== null) {
     if (e.target.closest && e.target.closest("[contenteditable='true'], input, textarea")) return;
     e.preventDefault();
@@ -349,16 +485,19 @@ document.addEventListener("pointerdown", function (e) {
 function makeDraggable(card) {
   let startX = 0;
   let startY = 0;
-  let startLeft = 0;
-  let startTop = 0;
+  let dragItems = [];
 
   card.addEventListener("pointerdown", function (e) {
     if (e.target.closest(".topic-text, .notes, .note-heading, select, input, button, label, .resize-handle")) return;
+    if (selectedItems.size && !selectedItems.has(card)) clearLassoSelection();
+    dragItems = (selectedItems.has(card) ? Array.from(selectedItems) : [card])
+      .filter(function (item) { return item.isConnected; })
+      .map(function (item) {
+        return { element: item, left: item.offsetLeft, top: item.offsetTop };
+      });
     pushHistory();
     startX = e.clientX;
     startY = e.clientY;
-    startLeft = card.offsetLeft;
-    startTop = card.offsetTop;
     card.setPointerCapture(e.pointerId);
     card.style.zIndex = ++topLayer;
     card.style.cursor = "grabbing";
@@ -366,19 +505,25 @@ function makeDraggable(card) {
 
   card.addEventListener("pointermove", function (e) {
     if (!card.hasPointerCapture(e.pointerId)) return;
-    // dividing by zoom keeps the card under the cursor at any zoom level
-    card.style.left = startLeft + (e.clientX - startX) / zoom + "px";
-    card.style.top = startTop + (e.clientY - startY) / zoom + "px";
+    const dx = (e.clientX - startX) / zoom;
+    const dy = (e.clientY - startY) / zoom;
+    for (const item of dragItems) {
+      item.element.style.left = item.left + dx + "px";
+      item.element.style.top = item.top + dy + "px";
+    }
     updateLines();
   });
 
-  card.addEventListener("pointerup", function (e) {
+  function finishDrag(e) {
     if (card.hasPointerCapture(e.pointerId)) {
       card.releasePointerCapture(e.pointerId);
       scheduleSave();
     }
+    dragItems = [];
     card.style.cursor = "grab";
-  });
+  }
+  card.addEventListener("pointerup", finishDrag);
+  card.addEventListener("pointercancel", finishDrag);
 }
 
 // onResize runs as the width changes, and onStart runs once when a resize drag begins

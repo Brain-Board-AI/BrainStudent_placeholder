@@ -85,6 +85,7 @@ function clearBoard() {
   cards.length = 0;
   textNotes.length = 0;
   connections.length = 0;
+  selectedItems.clear();
   nextTopicId = 1;
   nextCardId = 1;
   nextNoteId = 1;

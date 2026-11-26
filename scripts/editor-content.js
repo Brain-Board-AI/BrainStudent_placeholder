@@ -426,7 +426,9 @@ function deleteTopic(topic) {
   sizeWatcher.unobserve(topic.el);
   topic.el.remove();
   topics.splice(topics.indexOf(topic), 1);
+  selectedItems.delete(topic.el);
   if (activeEl && !activeEl.isConnected) setActive(null);
+  syncToolbar();
   refreshDropdowns();
   updateLines();
   scheduleSave();
@@ -757,7 +759,9 @@ function deleteCard(card) {
   sizeWatcher.unobserve(card.el);
   card.el.remove();
   cards.splice(cards.indexOf(card), 1);
+  selectedItems.delete(card.el);
   if (activeEl && !activeEl.isConnected) setActive(null);
+  syncToolbar();
   if (canSave) {
     store.deleteImage(projectId, card.id).catch(function (err) { console.error(err); });
   }
@@ -887,7 +891,9 @@ function deleteTextNote(note) {
   sizeWatcher.unobserve(note.el);
   note.el.remove();
   textNotes.splice(textNotes.indexOf(note), 1);
+  selectedItems.delete(note.el);
   if (activeEl && !activeEl.isConnected) setActive(null);
+  syncToolbar();
   scheduleSave();
   updateSizeLabel();
 }

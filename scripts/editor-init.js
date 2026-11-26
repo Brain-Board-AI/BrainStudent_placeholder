@@ -13,6 +13,21 @@ if (projectId) {
   quizBtn.hidden = true;
 }
 
+function navigateToSearchMatch() {
+  const params = new URLSearchParams(window.location.search);
+  const kind = params.get("findKind");
+  const id = Number(params.get("findId"));
+  if (["topic", "card", "note"].indexOf(kind) < 0 || !Number.isFinite(id)) return;
+  const item = getItemElement({ kind: kind, id: id });
+  if (!item) return;
+
+  panX = board.clientWidth / 2 - (item.offsetLeft + item.offsetWidth / 2) * zoom;
+  panY = board.clientHeight / 2 - (item.offsetTop + item.offsetHeight / 2) * zoom;
+  applyView();
+  item.classList.add("search-target");
+  setTimeout(function () { item.classList.remove("search-target"); }, 4000);
+}
+
 async function init() {
   applyView();
   syncToolbar();
@@ -76,6 +91,7 @@ async function init() {
   if (topics.length === 0) createTopic(null, null);
   updateSizeLabel();
   if (needsThumb) updateThumbnail(false);
+  navigateToSearchMatch();
 }
 
 init();

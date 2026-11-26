@@ -563,7 +563,7 @@ body.modal-open {
   background: white;
   padding: 10px 13px;
   border-radius: 9px;
-  width: 210px;
+  width: min(360px, 100%);
   outline: none;
   font-size: 12px;
 }
@@ -576,6 +576,68 @@ body.modal-open {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
   gap: 20px;
+}
+
+.search-results {
+  margin-top: 22px;
+}
+
+.search-results:empty {
+  display: none;
+}
+
+.search-results h3 {
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+
+.search-result-list {
+  display: grid;
+  gap: 8px;
+}
+
+.search-result {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid #e9e8ef;
+  border-radius: 9px;
+  background: white;
+  color: inherit;
+  text-decoration: none;
+}
+
+.search-result:hover,
+.search-result:focus-visible {
+  border-color: #bfb2f5;
+  background: #faf9ff;
+  outline: none;
+}
+
+.search-result strong {
+  color: #705bd7;
+  font-size: 13px;
+}
+
+.search-result span {
+  color: #777687;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.search-empty,
+.search-more,
+.search-warning {
+  color: #777687;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.search-warning {
+  margin-bottom: 8px;
+  color: #9a5a16;
 }
 
 .project-card {
@@ -790,7 +852,12 @@ body.modal-open {
   }
 
   .search {
-    width: 145px;
+    width: 100%;
+  }
+
+  .section-heading {
+    align-items: stretch;
+    flex-direction: column;
   }
 }
 

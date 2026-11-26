@@ -25,6 +25,7 @@
     <div class="toolbar">
       <button id="studyBtn" class="study-btn" title="Cover the notes and test yourself">Study mode</button>
       <a id="quizBtn" class="quiz-btn edit-only">Quiz mode</a>
+      <button id="lassoBtn" class="tool-btn edit-only" type="button" aria-pressed="false" title="Lasso to select multiple items">Lasso</button>
       <button id="addTopicBtn" class="edit-only">+ Add topic</button>
       <button id="addNoteBtn" class="edit-only" title="Add a free-standing note to the board">+ Add note</button>
       <button id="addImageBtn" class="edit-only" type="button">+ Add image</button>
@@ -119,6 +120,9 @@
       <div id="world">
         <svg id="lines"></svg>
       </div>
+      <svg id="lassoOverlay" class="lasso-overlay" aria-hidden="true" hidden>
+        <polygon id="lassoPolygon"></polygon>
+      </svg>
     </div>
   </div>
 

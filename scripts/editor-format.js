@@ -54,9 +54,22 @@ function setToolbarEnabled(on) {
   for (const control of controls) control.disabled = !on;
 }
 
+function getFormatTargets() {
+  if (selectedItems.size) {
+    const targets = [];
+    for (const item of selectedItems) {
+      if (!item.isConnected) continue;
+      targets.push(...item.querySelectorAll(".topic-text, .notes, .note-heading"));
+    }
+    return targets.filter(function (el) { return el.fmt; });
+  }
+  return activeEl && activeEl.fmt ? [activeEl] : [];
+}
+
 // makes the bar show the styling of whichever box is active
 function syncToolbar() {
-  if (!activeEl) {
+  const targets = getFormatTargets();
+  if (targets.length === 0) {
     formatLabel.textContent = "Click a text box to style it";
     setToolbarEnabled(false);
     boldBtn.classList.remove("on");
@@ -65,8 +78,10 @@ function syncToolbar() {
     italicBtn.setAttribute("aria-pressed", "false");
     return;
   }
-  const f = activeEl.fmt;
-  formatLabel.textContent = activeEl.fmtKind === "topic" ? "Styling: topic"
+  const f = targets[0].fmt;
+  formatLabel.textContent = selectedItems.size ? "Styling: " + selectedItems.size +
+    (selectedItems.size === 1 ? " selected item" : " selected items")
+    : activeEl.fmtKind === "topic" ? "Styling: topic"
     : activeEl.fmtKind === "heading" ? "Styling: heading"
     : activeEl.fmtKind === "connection" ? "Styling: connection label"
     : "Styling: notes";
@@ -81,6 +96,10 @@ function syncToolbar() {
 
 function setActive(el) {
   if (activeEl === el) return;
+  if (el && selectedItems.size) {
+    for (const item of selectedItems) item.classList.remove("lasso-selected");
+    selectedItems.clear();
+  }
   if (activeEl) activeEl.classList.remove("fmt-active");
   activeEl = el;
   if (el) el.classList.add("fmt-active");
@@ -88,15 +107,18 @@ function setActive(el) {
 }
 
 function refocusActive() {
-  if (activeEl && activeEl.fmtKind !== "connection") activeEl.focus({ preventScroll: true });
+  if (!selectedItems.size && activeEl && activeEl.fmtKind !== "connection") activeEl.focus({ preventScroll: true });
 }
 
 // changes the active box's styling, then redraws, saves and updates the bar
 function changeFormat(change) {
-  if (!activeEl) return;
+  const targets = getFormatTargets();
+  if (!targets.length) return;
   pushHistory();
-  change(activeEl.fmt);
-  applyFormat(activeEl);
+  for (const el of targets) {
+    change(el.fmt);
+    applyFormat(el);
+  }
   syncToolbar();
   updateLines();
   scheduleSave();
@@ -158,34 +180,58 @@ fontSelect.addEventListener("change", function () {
   refocusActive();
 });
 sizeDownBtn.addEventListener("click", function () {
-  changeFormat(function (f) { f.size = clamp(f.size - 2, MIN_TEXT, MAX_TEXT); });
+  const targets = getFormatTargets();
+  if (!targets.length) return;
+  const size = clamp(targets[0].fmt.size - 2, MIN_TEXT, MAX_TEXT);
+  changeFormat(function (f) { f.size = size; });
 });
 sizeUpBtn.addEventListener("click", function () {
-  changeFormat(function (f) { f.size = clamp(f.size + 2, MIN_TEXT, MAX_TEXT); });
+  const targets = getFormatTargets();
+  if (!targets.length) return;
+  const size = clamp(targets[0].fmt.size + 2, MIN_TEXT, MAX_TEXT);
+  changeFormat(function (f) { f.size = size; });
 });
 boldBtn.addEventListener("click", function () {
-  changeFormat(function (f) { f.bold = !f.bold; });
+  const targets = getFormatTargets();
+  if (!targets.length) return;
+  const bold = !targets[0].fmt.bold;
+  changeFormat(function (f) { f.bold = bold; });
 });
 italicBtn.addEventListener("click", function () {
-  changeFormat(function (f) { f.italic = !f.italic; });
+  const targets = getFormatTargets();
+  if (!targets.length) return;
+  const italic = !targets[0].fmt.italic;
+  changeFormat(function (f) { f.italic = italic; });
 });
 
 // typing a size: apply it as soon as it's a sensible number, and tidy up when you finish
+let sizeChangeHistoryPushed = false;
 sizeInput.addEventListener("input", function () {
-  if (!activeEl) return;
+  const targets = getFormatTargets();
+  if (!targets.length) return;
   const n = Math.round(Number(sizeInput.value));
   if (!Number.isFinite(n) || n < MIN_TEXT || n > MAX_TEXT) return;
-  activeEl.fmt.size = n;
-  applyFormat(activeEl);
+  if (!sizeChangeHistoryPushed) {
+    pushHistory();
+    sizeChangeHistoryPushed = true;
+  }
+  for (const el of targets) {
+    el.fmt.size = n;
+    applyFormat(el);
+  }
   updateLines();
   scheduleSave();
 });
 sizeInput.addEventListener("change", function () {
-  if (!activeEl) return;
-  pushHistory();
+  const targets = getFormatTargets();
+  if (!targets.length) return;
+  if (!sizeChangeHistoryPushed) pushHistory();
+  sizeChangeHistoryPushed = false;
   const n = Math.round(Number(sizeInput.value));
-  activeEl.fmt.size = clamp(Number.isFinite(n) ? n : activeEl.fmt.size, MIN_TEXT, MAX_TEXT);
-  applyFormat(activeEl);
+  for (const el of targets) {
+    el.fmt.size = clamp(Number.isFinite(n) ? n : el.fmt.size, MIN_TEXT, MAX_TEXT);
+    applyFormat(el);
+  }
   syncToolbar();
   updateLines();
   scheduleSave();

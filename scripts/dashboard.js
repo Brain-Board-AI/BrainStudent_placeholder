@@ -23,6 +23,7 @@ const MAX_BOARD_SLIDES = 8;
 
 const grid = document.getElementById("projectGrid");
 const searchInput = document.getElementById("searchInput");
+const searchResults = document.getElementById("searchResults");
 const newProjectBtn = document.getElementById("newProjectBtn");
 const emptyState = document.getElementById("emptyState");
 const emptyText = document.getElementById("emptyText");
@@ -51,6 +52,8 @@ const slidePause = document.getElementById("slidePause");
 let store = null;
 let projects = [];
 let loadFailed = false;
+let contentSearchTimer = null;
+let contentSearchRequest = 0;
 
 let slides = [];
 let slideIndex = 0;
@@ -186,7 +189,7 @@ function buildCard(project) {
 function render() {
   const query = searchInput.value.trim().toLowerCase();
   const shown = projects.filter(function (p) {
-    return (p.name || DEFAULT_NAME).toLowerCase().includes(query); // searches names only
+    return (p.name || DEFAULT_NAME).toLowerCase().includes(query); // project-name matches remain in the card grid
   });
 
   grid.replaceChildren();
@@ -203,7 +206,7 @@ function render() {
     emptyCreateBtn.style.display = "";
     emptyState.style.display = "block";
   } else if (shown.length === 0) {
-    emptyText.textContent = "No projects match your search.";
+    emptyText.textContent = "No project names match your search. Check the board-content results above.";
     emptyCreateBtn.style.display = "none";
     emptyState.style.display = "block";
   } else {
@@ -229,6 +232,145 @@ async function loadProjects() {
   }
   render();
   renderSlideshow();
+  scheduleContentSearch();
+}
+
+function getContentFields(layout) {
+  const fields = [];
+  for (const topic of Array.isArray(layout.topics) ? layout.topics : []) {
+    if (topic && typeof topic.text === "string" && topic.text.trim()) {
+      fields.push({ kind: "topic", id: topic.id, label: "Topic", text: topic.text });
+    }
+  }
+  for (const card of Array.isArray(layout.cards) ? layout.cards : []) {
+    if (!card) continue;
+    if (typeof card.notes === "string" && card.notes.trim()) {
+      fields.push({ kind: "card", id: card.id, label: "Image notes", text: card.notes });
+    }
+    for (const pin of Array.isArray(card.pins) ? card.pins : []) {
+      if (pin && typeof pin.label === "string" && pin.label.trim()) {
+        fields.push({ kind: "card", id: card.id, label: "Image label", text: pin.label });
+      }
+    }
+  }
+  for (const note of Array.isArray(layout.textNotes) ? layout.textNotes : []) {
+    if (!note) continue;
+    if (typeof note.heading === "string" && note.heading.trim()) {
+      fields.push({ kind: "note", id: note.id, label: "Note heading", text: note.heading });
+    }
+    if (typeof note.body === "string" && note.body.trim()) {
+      fields.push({ kind: "note", id: note.id, label: "Note text", text: note.body });
+    }
+  }
+  for (const connection of Array.isArray(layout.connections) ? layout.connections : []) {
+    if (!connection || !connection.from || !connection.to ||
+        typeof connection.label !== "string" || !connection.label.trim()) continue;
+    const target = connection.to;
+    if (["topic", "card", "note"].indexOf(target.kind) < 0 || target.id == null) continue;
+    fields.push({
+      kind: target.kind,
+      id: target.id,
+      label: "Connection label",
+      text: connection.label
+    });
+  }
+  return fields;
+}
+
+function makeSearchResult(project, field) {
+  const result = document.createElement("a");
+  result.className = "search-result";
+  result.href = "editor.html?project=" + encodeURIComponent(project.id) +
+    "&findKind=" + encodeURIComponent(field.kind) +
+    "&findId=" + encodeURIComponent(field.id);
+
+  const heading = document.createElement("strong");
+  heading.textContent = project.name || DEFAULT_NAME;
+  const context = document.createElement("span");
+  const snippet = field.text.replace(/\s+/g, " ").trim();
+  context.textContent = field.label + ": " + (snippet.length > 140 ? snippet.slice(0, 137) + "…" : snippet);
+  result.append(heading, context);
+  return result;
+}
+
+function renderSearchResults(query, results, errors) {
+  searchResults.replaceChildren();
+  if (!query) return;
+
+  const heading = document.createElement("h3");
+  heading.textContent = "Matches in board content";
+  searchResults.appendChild(heading);
+
+  if (errors.length) {
+    const warning = document.createElement("p");
+    warning.className = "search-warning";
+    warning.textContent = "Some boards couldn't be searched because their saved data could not be read. Please try again.";
+    searchResults.appendChild(warning);
+  }
+
+  if (results.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "search-empty";
+    empty.textContent = errors.length ? "No matches were found in the boards that could be searched." : "No board content matches this search.";
+    searchResults.appendChild(empty);
+    return;
+  }
+
+  const list = document.createElement("div");
+  list.className = "search-result-list";
+  for (const match of results.slice(0, 50)) {
+    list.appendChild(makeSearchResult(match.project, match.field));
+  }
+  searchResults.appendChild(list);
+
+  if (results.length > 50) {
+    const more = document.createElement("p");
+    more.className = "search-more";
+    more.textContent = "Showing the first 50 matches.";
+    searchResults.appendChild(more);
+  }
+}
+
+function scheduleContentSearch() {
+  clearTimeout(contentSearchTimer);
+  const query = searchInput.value.trim();
+  const request = ++contentSearchRequest;
+  if (!query) {
+    searchResults.replaceChildren();
+    return;
+  }
+  contentSearchTimer = setTimeout(function () { searchBoardContent(query, request); }, 180);
+}
+
+async function searchBoardContent(query, request) {
+  if (!store) {
+    renderSearchResults(query, [], projects.map(function (project) { return project.id; }));
+    return;
+  }
+  const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const results = [];
+  const errors = [];
+  await Promise.all(projects.map(async function (project) {
+    try {
+      const layout = await store.getLayout(project.id);
+      if (!layout) return;
+      const fields = getContentFields(layout);
+      for (const field of fields) {
+        const content = field.text.toLowerCase();
+        if (terms.every(function (term) { return content.includes(term); })) {
+          results.push({ project: project, field: field });
+        }
+      }
+    } catch (err) {
+      console.error("Couldn't search board content for project " + project.id, err);
+      errors.push(project.id);
+    }
+  }));
+  if (request !== contentSearchRequest) return;
+  results.sort(function (a, b) {
+    return (a.project.name || DEFAULT_NAME).localeCompare(b.project.name || DEFAULT_NAME);
+  });
+  renderSearchResults(query, results, errors);
 }
 
 // ---------- slideshow ----------
@@ -492,7 +634,10 @@ grid.addEventListener("click", function (e) {
 
 newProjectBtn.addEventListener("click", openNewProjectModal);
 emptyCreateBtn.addEventListener("click", openNewProjectModal);
-searchInput.addEventListener("input", render);
+searchInput.addEventListener("input", function () {
+  render();
+  scheduleContentSearch();
+});
 
 document.getElementById("navProjects").addEventListener("click", function () {
   document.getElementById("projects").scrollIntoView({ behavior: "smooth" });

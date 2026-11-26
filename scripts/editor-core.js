@@ -74,6 +74,7 @@ const topics = [];
 const cards = [];         // image cards
 const textNotes = [];     // free-standing notes
 const connections = [];
+const selectedItems = new Set();
 const pendingBoardLinks = [];
 let pendingImageSource = null;
 const undoStack = [];
