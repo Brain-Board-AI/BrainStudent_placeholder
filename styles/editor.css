@@ -174,11 +174,13 @@ h1 { margin-top: 0; }
   pointer-events: none;
 }
 .lasso-overlay[hidden] { display: none; }
-.lasso-overlay polygon {
-  fill: rgba(79, 95, 209, 0.14);
+.lasso-overlay polyline {
+  fill: none;
   stroke: #4f5fd1;
-  stroke-width: 2;
-  stroke-dasharray: 6 4;
+  stroke-width: 4;
+  stroke-dasharray: 0 8;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 2px white);
   vector-effect: non-scaling-stroke;
 }
 .lasso-selected {

@@ -42,7 +42,7 @@ function getItemRef(el) {
 
 const lassoButton = document.getElementById("lassoBtn");
 const lassoOverlay = document.getElementById("lassoOverlay");
-const lassoPolygon = document.getElementById("lassoPolygon");
+const lassoTrail = document.getElementById("lassoTrail");
 let lassoMode = false;
 let lassoPointerId = null;
 let lassoPoints = [];
@@ -55,7 +55,7 @@ function setLassoMode(enabled) {
   if (!enabled) {
     lassoPointerId = null;
     lassoPoints = [];
-    lassoOverlay.hidden = true;
+    lassoOverlay.setAttribute("hidden", "");
   }
 }
 
@@ -73,7 +73,7 @@ function lassoPoint(e) {
 
 function drawLasso() {
   lassoOverlay.setAttribute("viewBox", "0 0 " + board.clientWidth + " " + board.clientHeight);
-  lassoPolygon.setAttribute("points", lassoPoints.map(function (point) {
+  lassoTrail.setAttribute("points", lassoPoints.map(function (point) {
     return point.x + "," + point.y;
   }).join(" "));
 }
@@ -97,7 +97,7 @@ function beginLasso(e) {
   if (activeEl) setActive(null);
   lassoPointerId = e.pointerId;
   lassoPoints = [lassoPoint(e)];
-  lassoOverlay.hidden = false;
+  lassoOverlay.removeAttribute("hidden");
   drawLasso();
   board.setPointerCapture(e.pointerId);
 }
@@ -106,7 +106,7 @@ function updateLasso(e) {
   if (!lassoMode || e.pointerId !== lassoPointerId) return;
   const point = lassoPoint(e);
   const previous = lassoPoints[lassoPoints.length - 1];
-  if (Math.hypot(point.x - previous.x, point.y - previous.y) < 4) return;
+  if (Math.hypot(point.x - previous.x, point.y - previous.y) < 2) return;
   lassoPoints.push(point);
   drawLasso();
 }
@@ -118,7 +118,7 @@ function finishLasso(e) {
   if (board.hasPointerCapture(e.pointerId)) board.releasePointerCapture(e.pointerId);
   lassoPointerId = null;
   lassoPoints = [];
-  lassoOverlay.hidden = true;
+  lassoOverlay.setAttribute("hidden", "");
 
   clearLassoSelection();
   if (points.length >= 3) {

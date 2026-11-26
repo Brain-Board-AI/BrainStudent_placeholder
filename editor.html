@@ -25,7 +25,6 @@
     <div class="toolbar">
       <button id="studyBtn" class="study-btn" title="Cover the notes and test yourself">Study mode</button>
       <a id="quizBtn" class="quiz-btn edit-only">Quiz mode</a>
-      <button id="lassoBtn" class="tool-btn edit-only" type="button" aria-pressed="false" title="Lasso to select multiple items">Lasso</button>
       <button id="addTopicBtn" class="edit-only">+ Add topic</button>
       <button id="addNoteBtn" class="edit-only" title="Add a free-standing note to the board">+ Add note</button>
       <button id="addImageBtn" class="edit-only" type="button">+ Add image</button>
@@ -67,6 +66,7 @@
       <input type="file" id="openInput" accept=".json,application/json" hidden>
       <input type="file" id="replaceInput" accept="image/*" hidden>
       <span id="saveStatus">Starting...</span>
+      <button id="lassoBtn" class="tool-btn edit-only" type="button" aria-pressed="false" title="Lasso to select multiple items">Lasso</button>
       <div class="format-bar disabled" id="formatBar" role="toolbar" aria-label="Text formatting">
         <span class="format-label" id="formatLabel">Click a text box to style it</span>
         <select id="fontSelect" title="Font" aria-label="Font" disabled>
@@ -121,7 +121,7 @@
         <svg id="lines"></svg>
       </div>
       <svg id="lassoOverlay" class="lasso-overlay" aria-hidden="true" hidden>
-        <polygon id="lassoPolygon"></polygon>
+        <polyline id="lassoTrail"></polyline>
       </svg>
     </div>
   </div>
