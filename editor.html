@@ -25,6 +25,7 @@
     <div class="toolbar">
       <button id="studyBtn" class="study-btn" title="Cover the notes and test yourself">Study mode</button>
       <a id="quizBtn" class="quiz-btn edit-only">Quiz mode</a>
+      <button id="progressMapBtn" class="tool-btn edit-only" type="button" aria-pressed="false">What's stuck</button>
       <button id="addTopicBtn" class="edit-only">+ Add topic</button>
       <button id="addNoteBtn" class="edit-only" title="Add a free-standing note to the board">+ Add note</button>
       <button id="addImageBtn" class="edit-only" type="button">+ Add image</button>
@@ -113,10 +114,27 @@
           <h3>Quiz mode</h3>
           <p>Choose Quiz mode for multiple choice, typed answers, flashcards, image labelling or fill-in-the-blanks. Missed answers are saved for review.</p>
         </article>
+        <article class="how-to-tip">
+          <h3>What's stuck</h3>
+          <p>Show quiz progress on topic branches, then jump straight into practice for your weakest tested branch.</p>
+        </article>
       </div>
     </section>
     <div id="board">
       <div id="imageLinkHint" class="image-link-hint" role="status" aria-live="polite" hidden></div>
+      <section id="progressMapPanel" class="progress-map-panel" aria-label="Quiz progress map" hidden>
+        <div class="progress-map-heading">
+          <strong>What’s stuck</strong>
+          <button id="studyWeakestBranchBtn" type="button" disabled>Study my weakest branch</button>
+        </div>
+        <ul class="progress-map-legend" aria-label="Progress colours">
+          <li><span class="progress-dot not-tested"></span>Not tested</li>
+          <li><span class="progress-dot needs-review"></span>Missed</li>
+          <li><span class="progress-dot learning"></span>Learning or due</li>
+          <li><span class="progress-dot strong"></span>Streak of 3+</li>
+        </ul>
+        <p id="progressMapStatus" role="status" aria-live="polite">Loading quiz progress…</p>
+      </section>
       <div id="world">
         <svg id="lines"></svg>
       </div>
@@ -142,5 +160,7 @@
   <script src="scripts/editor-init.js"></script>
   <script src="scripts/editor-help.js"></script>
   <script src="scripts/study.js"></script>
+  <script src="scripts/quiz-data.js"></script>
+  <script src="scripts/editor-progress-map.js"></script>
 </body>
 </html>

@@ -310,6 +310,7 @@ let panOriginY = 0;
 
 board.addEventListener("pointerdown", function (e) {
   if (e.target.closest(".card")) return; // cards handle their own dragging
+  if (e.target.closest("#progressMapPanel")) return;
   if (isInsidePendingLinkHint(e)) return;
   // leave the board's own resize corner alone
   const rect = board.getBoundingClientRect();

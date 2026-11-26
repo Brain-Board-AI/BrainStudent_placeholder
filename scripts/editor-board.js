@@ -92,6 +92,7 @@ function pointInLasso(x, y, points) {
 
 function beginLasso(e) {
   if (!lassoMode || e.button !== 0) return;
+  if (e.target.closest("#progressMapPanel")) return;
   e.preventDefault();
   e.stopImmediatePropagation();
   if (activeEl) setActive(null);

@@ -164,6 +164,87 @@ h1 { margin-top: 0; }
 }
 #board.panning { cursor: grabbing; }
 #board.lasso-active { cursor: crosshair; }
+.progress-map-panel {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 80;
+  width: min(390px, calc(100% - 24px));
+  padding: 12px;
+  border: 1px solid #d6dbea;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.96);
+  color: #252b3b;
+  box-shadow: 0 3px 14px rgba(37, 43, 59, 0.18);
+  cursor: default;
+}
+.progress-map-panel[hidden] { display: none; }
+.progress-map-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 14px;
+}
+.progress-map-heading button {
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 7px;
+  background: #4f5fd1;
+  color: white;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.progress-map-heading button:disabled { opacity: 0.5; cursor: default; }
+.progress-map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 12px;
+  margin: 11px 0 7px;
+  padding: 0;
+  list-style: none;
+  color: #50586b;
+  font-size: 11px;
+}
+.progress-map-legend li { display: flex; align-items: center; gap: 5px; }
+.progress-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.progress-dot.not-tested { background: #7b8498; }
+.progress-dot.needs-review { background: #cc4747; }
+.progress-dot.learning { background: #d68a1f; }
+.progress-dot.strong { background: #26966b; }
+#progressMapStatus { margin: 0; color: #636b7d; font-size: 12px; line-height: 1.4; }
+.topic-progress-badge {
+  position: absolute;
+  top: -9px;
+  left: -9px;
+  z-index: 22;
+  max-width: calc(100% - 10px);
+  padding: 3px 6px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 999px;
+  background: #fff;
+  color: #252b3b;
+  font: 700 10px/1.2 Arial, Helvetica, sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#world:not(.progress-map-active) .topic-progress-badge { display: none; }
+.topic.map-status-not-tested { box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25), 0 0 0 4px #7b8498; }
+.topic.map-status-needs-review { box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25), 0 0 0 4px #cc4747; }
+.topic.map-status-learning { box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25), 0 0 0 4px #d68a1f; }
+.topic.map-status-strong { box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25), 0 0 0 4px #26966b; }
+.topic-progress-badge.status-not-tested { border-color: #7b8498; }
+.topic-progress-badge.status-needs-review { border-color: #cc4747; }
+.topic-progress-badge.status-learning { border-color: #d68a1f; }
+.topic-progress-badge.status-strong { border-color: #26966b; }
+body.study-mode .progress-map-panel { display: none !important; }
 .lasso-overlay {
   position: absolute;
   inset: 0;

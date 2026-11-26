@@ -1,5 +1,6 @@
 (function () {
   const projectId = new URLSearchParams(window.location.search).get("project");
+  const branchName = new URLSearchParams(window.location.search).get("topic");
   const loadingMessage = document.getElementById("loadingMessage");
   const errorScreen = document.getElementById("errorScreen");
   const errorMessage = document.getElementById("errorMessage");
@@ -34,7 +35,8 @@
     flashcards: "Flashcards",
     blanks: "Fill in the blanks",
     mixed: "Mixed review",
-    review: "Review missed"
+    review: "Review missed",
+    branch: "Weakest branch"
   };
   let project = null;
   let questionSets = null;
@@ -147,6 +149,12 @@
 
   function questionsFor(mode) {
     if (mode === "review") return dueQuestions();
+    if (mode === "branch") {
+      return allQuestions().filter(function (question) {
+        const label = question.topicLabel || "";
+        return branchName && (label === branchName || label.indexOf(branchName + " /") === 0);
+      });
+    }
     return questionSets[mode] || [];
   }
 
@@ -610,6 +618,10 @@
       loadingMessage.hidden = true;
       startScreen.hidden = false;
       renderModeCounts();
+      if (branchName) {
+        if (questionsFor("branch").length) startQuiz("branch");
+        else showError("This branch no longer has quiz questions. Return to the board and choose another branch.");
+      }
     } catch (err) {
       console.error(err);
       showError("The saved board or quiz progress couldn't be loaded. Return to the editor and try again.");
