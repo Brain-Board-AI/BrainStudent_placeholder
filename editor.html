@@ -25,7 +25,7 @@
     <div class="toolbar">
       <button id="studyBtn" class="study-btn" title="Cover the notes and test yourself">Study mode</button>
       <a id="quizBtn" class="quiz-btn edit-only">Quiz mode</a>
-      <button id="progressMapBtn" class="tool-btn edit-only" type="button" aria-pressed="false">What's stuck</button>
+      <button id="progressMapBtn" class="tool-btn edit-only" type="button" aria-pressed="false" title="Grey: not tested. Green: correct first try or 3 correct in a row. Amber: one miss or due for review. Red: 2 misses in a row.">What's stuck?</button>
       <button id="addTopicBtn" class="edit-only">+ Add topic</button>
       <button id="addNoteBtn" class="edit-only" title="Add a free-standing note to the board">+ Add note</button>
       <button id="addImageBtn" class="edit-only" type="button">+ Add image</button>
@@ -116,7 +116,7 @@
         </article>
         <article class="how-to-tip">
           <h3>What's stuck</h3>
-          <p>Show quiz progress on topic branches, then jump straight into practice for your weakest tested branch.</p>
+          <p>Grey means not tested. A first-try correct answer turns a branch green. One miss turns it amber; two misses in a row turn it red. After a miss, get 3 answers right in a row to turn it green again. A green branch turns amber after one miss or when its review is due. Choose Study my weakest branch to practise.</p>
         </article>
       </div>
     </section>
@@ -129,9 +129,9 @@
         </div>
         <ul class="progress-map-legend" aria-label="Progress colours">
           <li><span class="progress-dot not-tested"></span>Not tested</li>
-          <li><span class="progress-dot needs-review"></span>Missed</li>
-          <li><span class="progress-dot learning"></span>Learning or due</li>
-          <li><span class="progress-dot strong"></span>Streak of 3+</li>
+          <li><span class="progress-dot needs-review"></span>2 misses in a row</li>
+          <li><span class="progress-dot learning"></span>One miss, learning or due</li>
+          <li><span class="progress-dot strong"></span>First-try correct or 3 in a row</li>
         </ul>
         <p id="progressMapStatus" role="status" aria-live="polite">Loading quiz progress…</p>
       </section>

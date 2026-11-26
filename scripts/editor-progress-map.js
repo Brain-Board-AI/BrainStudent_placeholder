@@ -35,13 +35,24 @@
     }
   }
 
+  function missStreakFor(stat) {
+    if (!stat) return 0;
+    if (Number.isInteger(Number(stat.missStreak)) && stat.missStreak != null) {
+      return Number(stat.missStreak);
+    }
+    return Number(stat.incorrect) > 0 && Number(stat.streak) === 0 ? 1 : 0;
+  }
+
   function classify(stat, now) {
     const correct = Number(stat && stat.correct) || 0;
     const incorrect = Number(stat && stat.incorrect) || 0;
     const streak = Number(stat && stat.streak) || 0;
+    const missStreak = missStreakFor(stat);
     if (correct + incorrect === 0) return "not-tested";
-    if (incorrect > 0 && streak === 0) return "needs-review";
+    if (missStreak >= 2) return "needs-review";
+    if (missStreak === 1) return "learning";
     if (Number(stat && stat.dueAt) <= now) return "learning";
+    if (correct === 1 && incorrect === 0) return "strong";
     return streak >= 3 ? "strong" : "learning";
   }
 
@@ -58,7 +69,7 @@
       let missed = 0;
       let due = 0;
       let streakTotal = 0;
-      let allStrong = matching.length > 0;
+      let allStrong = true;
       let hasMiss = false;
 
       for (const question of matching) {
@@ -68,20 +79,20 @@
         if (attempts) {
           tested++;
           streakTotal += Number(stat.streak) || 0;
+          if (kind !== "strong") allStrong = false;
         }
+        if (missStreakFor(stat) > 0) missed++;
         if (kind === "needs-review") {
-          missed++;
           hasMiss = true;
         } else if (kind === "learning") {
           if (stat && attempts && Number(stat.dueAt) <= now) due++;
         }
-        if (kind !== "strong") allStrong = false;
       }
 
       const status = !tested
         ? "not-tested"
         : hasMiss ? "needs-review"
-          : allStrong && tested === matching.length ? "strong"
+          : allStrong ? "strong"
             : "learning";
       const attempts = matching.reduce(function (sum, question) {
         const stat = stats[question.id];
@@ -119,8 +130,8 @@
       badge.className = "topic-progress-badge status-" + record.status;
       const labels = {
         "not-tested": "Not tested",
-        "needs-review": "Missed",
-        learning: "Learning",
+        "needs-review": "Missed twice",
+        learning: "Learning / one miss",
         strong: "Strong"
       };
       badge.textContent = record.total
@@ -129,7 +140,7 @@
       badge.title = record.total
         ? labels[record.status] + ": " + record.tested + " of " + record.total + " questions tested" +
           (record.missed ? ", " + record.missed + " currently missed" : "") +
-          (record.due ? ", " + record.due + " overdue" : "")
+          (record.due ? ", " + record.due + " due for review" : "")
         : "Add linked notes, cards or topic content to create quiz questions.";
       badge.setAttribute("aria-label", badge.title);
     }
@@ -157,7 +168,7 @@
       mapStatus.textContent = target.name + " is your weakest tested branch. " +
         target.tested + " of " + target.total + " questions tested" +
         (target.missed ? "; " + target.missed + " currently missed" : "") +
-        (target.due ? "; " + target.due + " overdue" : "") + ".";
+        (target.due ? "; " + target.due + " due for review" : "") + ".";
     }
   }
 
@@ -181,7 +192,7 @@
     enabled = value;
     mapPanel.hidden = !enabled;
     mapButton.setAttribute("aria-pressed", String(enabled));
-    mapButton.textContent = enabled ? "Hide progress map" : "What's stuck";
+    mapButton.textContent = enabled ? "Hide progress map" : "What's stuck?";
     if (refreshTimer) {
       clearInterval(refreshTimer);
       refreshTimer = null;

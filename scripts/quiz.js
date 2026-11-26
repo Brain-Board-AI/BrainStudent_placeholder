@@ -71,8 +71,16 @@
       correct: 0,
       incorrect: 0,
       streak: 0,
+      missStreak: 0,
       dueAt: 0
     };
+  }
+
+  function missStreakFor(stat) {
+    if (Number.isInteger(Number(stat.missStreak)) && stat.missStreak != null) {
+      return Number(stat.missStreak);
+    }
+    return stat.incorrect > 0 && stat.streak === 0 ? 1 : 0;
   }
 
   function allQuestions() {
@@ -536,14 +544,17 @@
 
     const now = Date.now();
     const stat = statFor(currentQuestion);
+    const previousMissStreak = missStreakFor(stat);
     if (correct) {
       stat.correct++;
       stat.streak++;
+      stat.missStreak = 0;
       const days = stat.streak === 1 ? 1 : stat.streak === 2 ? 3 : 7;
       stat.dueAt = now + days * 24 * 60 * 60 * 1000;
     } else {
       stat.incorrect++;
       stat.streak = 0;
+      stat.missStreak = previousMissStreak + 1;
       stat.dueAt = now;
     }
     progressRecord.questions[currentQuestion.id] = stat;
