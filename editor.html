@@ -27,6 +27,7 @@
       <button id="addTopicBtn" class="edit-only">+ Add topic</button>
       <button id="addNoteBtn" class="edit-only" title="Add a free-standing note to the board">+ Add note</button>
       <button id="addImageBtn" class="edit-only" type="button">+ Add image</button>
+      <button id="howToBtn" class="how-to-btn edit-only" type="button" aria-label="Toggle how-to guides" aria-controls="howToGuides" aria-expanded="false">?</button>
       <input type="file" id="imageInput" class="edit-only" accept="image/*" multiple hidden>
       <div class="zoom-group">
         <button id="zoomOutBtn" class="tool-btn" title="Zoom out">−</button>
@@ -79,7 +80,35 @@
       </div>
       <span id="sizeLabel"></span>
     </div>
-    <p class="hint edit-only">Your board saves automatically in this browser. Use Save project to keep a copy as a file. Drag the empty background to move around, pinch or hold Command and scroll to zoom, and click the + on a topic to branch off it. Click inside a topic, heading or notes box to change its font, size, bold and italics. Hover an image to swap it with Replace. After adding an image, click an item to connect it, or blank space to leave it unconnected. Add a note for text that doesn't belong to an image, and drag it by the strip along its top. Press Study mode to test yourself.</p>
+    <section id="howToGuides" class="how-to-guide-panel edit-only" aria-labelledby="howToHeading" hidden>
+      <h2 id="howToHeading">How-to guides</h2>
+      <div class="how-to-guide-grid">
+        <article class="how-to-tip">
+          <h3>Save project</h3>
+          <p>Your board saves automatically in this browser. Use Save project to keep a copy as a file.</p>
+        </article>
+        <article class="how-to-tip">
+          <h3>Board controls</h3>
+          <p>Drag the empty background to move around, pinch or hold Command and scroll to zoom, and click the + on a topic to branch off it.</p>
+        </article>
+        <article class="how-to-tip">
+          <h3>Text formatting</h3>
+          <p>Click inside a topic, heading or notes box to change its font, size, bold and italics.</p>
+        </article>
+        <article class="how-to-tip">
+          <h3>Images</h3>
+          <p>Hover an image to swap it with Replace.</p>
+        </article>
+        <article class="how-to-tip">
+          <h3>Notes</h3>
+          <p>Add a note for text that doesn't belong to an image, and drag it by the strip along its top.</p>
+        </article>
+        <article class="how-to-tip">
+          <h3>Study mode</h3>
+          <p>Press Study mode to test yourself.</p>
+        </article>
+      </div>
+    </section>
     <div id="board">
       <div id="imageLinkHint" class="image-link-hint" role="status" aria-live="polite" hidden></div>
       <div id="world">
@@ -102,6 +131,7 @@
   <script src="scripts/editor-content.js"></script>
   <script src="scripts/editor-board.js"></script>
   <script src="scripts/editor-init.js"></script>
+  <script src="scripts/editor-help.js"></script>
   <script src="scripts/study.js"></script>
 </body>
 </html>

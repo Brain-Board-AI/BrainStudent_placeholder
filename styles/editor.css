@@ -54,6 +54,20 @@ h1 { margin-top: 0; }
   cursor: pointer;
 }
 #addImageBtn:hover { background: #7540b5; }
+.how-to-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 2px solid #8a4fd1;
+  border-radius: 50%;
+  background: white;
+  color: #7540b5;
+  font-size: 19px;
+  font-weight: bold;
+  cursor: pointer;
+}
+.how-to-btn:hover,
+.how-to-btn[aria-expanded="true"] { background: #f1e8fb; }
 .image-link-hint {
   position: absolute;
   top: 14px;
@@ -137,6 +151,43 @@ h1 { margin-top: 0; }
   touch-action: none;
 }
 #board.panning { cursor: grabbing; }
+
+.how-to-guide-panel {
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid #d5c2ee;
+  border-radius: 12px;
+  background: #f8f4fd;
+}
+.how-to-guide-panel[hidden] { display: none; }
+.how-to-guide-panel > h2 {
+  margin: 0 0 10px;
+  color: #442b60;
+  font-size: 17px;
+}
+.how-to-guide-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+.how-to-tip {
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid #e1d4ef;
+  border-radius: 9px;
+  background: white;
+  color: #4a3b58;
+}
+.how-to-tip h3 {
+  margin: 0 0 5px;
+  color: #674191;
+  font-size: 14px;
+}
+.how-to-tip p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
 
 /* everything on the board lives inside the world, which is what zooms and pans */
 #world {
