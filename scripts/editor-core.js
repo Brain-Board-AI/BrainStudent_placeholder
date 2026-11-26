@@ -274,6 +274,10 @@ function buildLayout() {
         width: c.el.offsetWidth,
         notes: c.notesEl.innerText,
         fmt: copyFmt(c.fmt),
+        notesSize: {
+          stacked: c.notesSize.stacked,
+          side: c.notesSize.side
+        },
         pins: c.pins.map(function (pin) {
           return { id: pin.id, label: pin.label, x: pin.x, y: pin.y };
         }),

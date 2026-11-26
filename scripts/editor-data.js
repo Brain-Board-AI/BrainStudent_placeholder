@@ -23,6 +23,7 @@ function cleanTopic(s) {
 }
 
 function cleanCard(s) {
+  const notesSize = s.notesSize && typeof s.notesSize === "object" ? s.notesSize : {};
   return {
     id: num(s.id, 0),
     topicId: s.topicId == null ? null : num(s.topicId, null),
@@ -32,6 +33,10 @@ function cleanCard(s) {
     width: clamp(num(s.width, 250), 120, 900),
     notes: String(s.notes || ""),
     fmt: cleanFmt(s.fmt, NOTES_DEFAULT),
+    notesSize: {
+      stacked: num(notesSize.stacked, 0) >= 60 ? clamp(num(notesSize.stacked, 0), 60, 600) : null,
+      side: num(notesSize.side, 0) >= 20 ? clamp(num(notesSize.side, 0), 20, 70) : null
+    },
     pins: Array.isArray(s.pins) ? s.pins.filter(function (pin) {
       return pin && typeof pin.label === "string" && pin.label.trim();
     }).map(function (pin, index) {

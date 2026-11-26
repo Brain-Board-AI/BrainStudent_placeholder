@@ -536,8 +536,20 @@ function createCard(dataUrl, saved) {
   notes.contentEditable = "true";
   notes.dataset.placeholder = "Click to add notes...";
   if (saved && saved.notes) notes.textContent = saved.notes;
-  notes.addEventListener("input", function () {
-    if (notes.textContent.trim() === "") notes.innerHTML = "";
+  notes.classList.toggle("notes-empty", !notes.textContent.trim());
+  const notesSizeSlider = document.createElement("input");
+  notesSizeSlider.type = "range";
+  notesSizeSlider.className = "notes-size-slider";
+  notesSizeSlider.title = "Resize notes section";
+  notesSizeSlider.setAttribute("aria-label", "Notes section size");
+  notesSizeSlider.setAttribute("contenteditable", "false");
+  notes.appendChild(notesSizeSlider);
+  notes.addEventListener("input", function (e) {
+    if (e.target === notesSizeSlider) return;
+    const empty = !notes.textContent.trim();
+    notes.classList.toggle("notes-empty", empty);
+    if (empty) notes.replaceChildren(notesSizeSlider);
+    else if (!notes.contains(notesSizeSlider)) notes.appendChild(notesSizeSlider);
     updateLines();
     scheduleSave();
   });
@@ -554,6 +566,8 @@ function createCard(dataUrl, saved) {
     notesPos: "bottom",
     dataUrl: dataUrl,
     fmt: saved ? saved.fmt : copyFmt(NOTES_DEFAULT),
+    notesSize: saved ? saved.notesSize : { stacked: null, side: null },
+    notesSizeSlider: notesSizeSlider,
     pins: saved && Array.isArray(saved.pins) ? saved.pins : [],
     pinLayer: pinLayer,
     pendingPinLabel: null,
@@ -561,6 +575,16 @@ function createCard(dataUrl, saved) {
   };
 
   setupTextBox(notes, card.fmt, "notes", false);
+  notesSizeSlider.addEventListener("pointerdown", pushHistory);
+  notesSizeSlider.addEventListener("keydown", function (e) {
+    if (!e.repeat && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) {
+      pushHistory();
+    }
+  });
+  notesSizeSlider.addEventListener("input", function (e) {
+    e.stopPropagation();
+    setNotesSize(card, Number(notesSizeSlider.value));
+  });
 
   replaceBtn.addEventListener("click", function () {
     replaceTarget = card;
@@ -640,6 +664,7 @@ function createCard(dataUrl, saved) {
     setNotesPosition(card, saved.notesPos, false);
     posSelect.value = saved.notesPos;
   } else {
+    syncNotesSizeControl(card);
     // the image is stored once, here, so later saves only need the small layout data
     if (canSave) {
       store.setImage(projectId, card.id, dataUrl).catch(function (err) {
@@ -653,6 +678,50 @@ function createCard(dataUrl, saved) {
     updateSizeLabel();
   }
   return card;
+}
+
+function syncNotesSizeControl(card) {
+  const isSide = card.notesPos === "left" || card.notesPos === "right";
+  const dimension = isSide ? "side" : "stacked";
+  const min = isSide ? 20 : 60;
+  const max = isSide ? 70 : 600;
+  const slider = card.notesSizeSlider;
+
+  if (card.notesSize[dimension] == null) {
+    card.notesEl.style.flex = "";
+    card.notesEl.style.height = "";
+    card.notesEl.style.overflowY = "";
+  }
+  const current = isSide
+    ? Math.round(card.notesEl.offsetWidth / Math.max(1, card.el.clientWidth) * 100)
+    : card.notesEl.offsetHeight;
+  const value = clamp(card.notesSize[dimension] == null ? current : card.notesSize[dimension], min, max);
+  slider.min = String(min);
+  slider.max = String(max);
+  slider.value = String(value);
+  slider.classList.toggle("vertical", isSide);
+  slider.setAttribute("aria-valuetext", isSide ? value + "% of image width" : value + " pixels high");
+
+  if (card.notesSize[dimension] != null) {
+    if (isSide) {
+      card.notesEl.style.flex = "0 0 " + value + "%";
+      card.notesEl.style.height = "";
+      card.notesEl.style.overflowY = "";
+    } else {
+      card.notesEl.style.flex = "0 0 auto";
+      card.notesEl.style.height = value + "px";
+      card.notesEl.style.overflowY = "auto";
+    }
+  }
+}
+
+function setNotesSize(card, value) {
+  const isSide = card.notesPos === "left" || card.notesPos === "right";
+  const dimension = isSide ? "side" : "stacked";
+  card.notesSize[dimension] = value;
+  syncNotesSizeControl(card);
+  updateLines();
+  scheduleSave();
 }
 
 function setNotesPosition(card, pos, adjustWidth) {
@@ -673,6 +742,7 @@ function setNotesPosition(card, pos, adjustWidth) {
       card.el.style.width = Math.max(120, width / SIDE_WIDTH_FACTOR) + "px";
     }
   }
+  syncNotesSizeControl(card);
   updateLines();
   scheduleSave();
 }
