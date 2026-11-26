@@ -13,6 +13,27 @@ h1 { margin-top: 0; }
 .hint { margin: 8px 0 0; font-size: 13px; color: #666; }
 #saveStatus, #sizeLabel { font-size: 13px; color: #666; }
 #sizeLabel { margin-left: auto; }
+.background-control {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  color: #555;
+}
+.background-control select {
+  padding: 5px 6px;
+  border: 1px solid #c5cbe0;
+  border-radius: 6px;
+  background: white;
+}
+.background-control input[type="color"] {
+  width: 32px;
+  height: 30px;
+  padding: 2px;
+  border: 1px solid #c5cbe0;
+  border-radius: 6px;
+  background: white;
+}
 #addTopicBtn {
   padding: 8px 14px;
   border: none;
@@ -23,6 +44,21 @@ h1 { margin-top: 0; }
   cursor: pointer;
 }
 #addTopicBtn:hover { background: #3f4ec0; }
+#addImageBtn {
+  padding: 8px 14px;
+  border: none;
+  border-radius: 8px;
+  background: #8a4fd1;
+  color: white;
+  font-size: 14px;
+  cursor: pointer;
+}
+#addImageBtn:hover { background: #7540b5; }
+.image-link-hint {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: #69419a;
+}
 .zoom-group { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 .tool-btn {
   padding: 6px 10px;
@@ -106,6 +142,9 @@ h1 { margin-top: 0; }
   pointer-events: none;
   z-index: 0;
 }
+.connection-line line { pointer-events: stroke; cursor: pointer; }
+.connection-line .connection-hit { stroke: transparent; stroke-width: 14; pointer-events: stroke; }
+.connection-line:hover .connection-visible { stroke-width: 6; }
 
 .card {
   position: absolute;
@@ -119,6 +158,63 @@ h1 { margin-top: 0; }
   user-select: none;
   -webkit-user-select: none;
 }
+.connector-dot {
+  position: absolute;
+  left: -8px;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: #64748b;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  cursor: crosshair;
+  z-index: 20;
+}
+.connector-dot:active,
+.connector-dot:hover { background: #4f5fd1; width: 18px; height: 18px; margin-left: -2px; margin-top: -2px; }
+.connection-selected { filter: drop-shadow(0 0 3px #4f5fd1); }
+.connection-toolbar {
+  position: absolute;
+  z-index: 100;
+  display: flex;
+  gap: 5px;
+  padding: 6px;
+  border: 1px solid #c5cbe0;
+  border-radius: 8px;
+  background: white;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+}
+.connection-toolbar button {
+  padding: 5px 8px;
+  border: 1px solid #c5cbe0;
+  border-radius: 6px;
+  background: white;
+  font-size: 12px;
+  cursor: pointer;
+}
+.connection-toolbar .connection-delete {
+  border-color: #d64545;
+  color: #d64545;
+}
+.focus-topic-btn {
+  position: absolute;
+  right: 24px;
+  top: 6px;
+  z-index: 21;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255,255,255,.9);
+  color: #333;
+  cursor: pointer;
+}
+.topic-focus-mode .card.topic-focus-dim,
+.topic-focus-mode .image-card.topic-focus-dim,
+.topic-focus-mode .note-card.topic-focus-dim { opacity: .18; }
 
 /* ---------- image cards: the notes can sit bottom, top, left or right ---------- */
 .image-card { display: flex; }
@@ -174,6 +270,11 @@ h1 { margin-top: 0; }
   background: #fafbff;
   border-top: 1px solid #eee;
 }
+/* Old single-topic dropdowns are replaced by draggable connector dots. */
+.controls select,
+.link-select,
+.topic .link-select { display: none; }
+
 .controls select {
   flex: 1 1 0;
   min-width: 0;

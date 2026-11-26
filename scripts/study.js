@@ -140,19 +140,23 @@
   // decides what gets covered: every note that has text, plus sub-topic names if that box is ticked
   function buildItems() {
     items = [];
+    const focusedIds = topicFocus ? connectedItems(topicFocus.topic) : null;
     for (const card of cards) {
+      if (focusedIds && !focusedIds.has("card:" + card.id)) continue;
       const hasText = card.notesEl.textContent.trim() !== "";
       card.notesEl.classList.toggle("recall-none", !hasText); // empty notes have nothing to recall
       if (hasText) items.push(card.notesEl);
     }
     // free-standing notes: the heading stays visible as the prompt, and the body is covered
     for (const note of textNotes) {
+      if (focusedIds && !focusedIds.has("note:" + note.id)) continue;
       const hasText = note.bodyEl.textContent.trim() !== "";
       note.bodyEl.classList.toggle("recall-none", !hasText);
       if (hasText) items.push(note.bodyEl);
     }
     if (hideNamesBox.checked) {
       for (const topic of topics) {
+        if (focusedIds && !focusedIds.has("topic:" + topic.id)) continue;
         if (topic.parent && topic.textEl.textContent.trim() !== "") items.push(topic.textEl);
       }
     }

@@ -1,0 +1,666 @@
+function downscaleImage(file) {
+  return new Promise(function (resolve, reject) {
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = function () {
+      const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff"; // see-through images get a white background
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL("image/jpeg", 0.85));
+    };
+    image.onerror = function () {
+      URL.revokeObjectURL(url);
+      reject(new Error("Could not read image"));
+    };
+    image.src = url;
+  });
+}
+
+input.addEventListener("change", async function () {
+  const files = Array.from(input.files);
+  input.value = "";
+  for (const file of files) {
+    try {
+      const dataUrl = await downscaleImage(file);
+      const card = createCard(dataUrl, null);
+      pendingImageLinks.push(card);
+      updateImageLinkHint();
+    } catch (err) {
+      console.error(err);
+      alert("Sorry, I couldn't read \"" + file.name + "\". Try a JPG or PNG.");
+    }
+  }
+});
+
+addImageBtn.addEventListener("click", function () {
+  input.click();
+});
+
+function updateImageLinkHint() {
+  const hint = document.getElementById("imageLinkHint");
+  if (!hint) return;
+  hint.hidden = pendingImageLinks.length === 0;
+  hint.textContent = pendingImageLinks.length
+    ? "Click a board item to connect the imported image, or click blank space to leave it unconnected."
+    : "";
+}
+
+board.addEventListener("click", function (e) {
+  const card = pendingImageLinks[0];
+  if (!card) return;
+
+  const target = e.target.closest ? e.target.closest(".topic, .image-card, .note-card") : null;
+  if (!target) {
+    pendingImageLinks.shift();
+    updateImageLinkHint();
+    return;
+  }
+  if (target === card.el) return;
+
+  const targetRef = getItemRef(target);
+  if (!targetRef) return;
+  pushHistory();
+  addConnection(targetRef, { kind: "card", id: card.id });
+  pendingImageLinks.shift();
+  updateLines();
+  scheduleSave();
+  updateImageLinkHint();
+});
+
+// swapping an image: pick a new picture and it takes the old one's place, with the notes kept
+replaceInput.addEventListener("change", async function () {
+  const file = replaceInput.files[0];
+  replaceInput.value = "";
+  const target = replaceTarget;
+  replaceTarget = null;
+  if (!file || !target || cards.indexOf(target) < 0) return;
+
+  try {
+    const dataUrl = await downscaleImage(file);
+    if (cards.indexOf(target) < 0) return; // it was deleted while the new picture was loading
+    replaceCardImage(target, dataUrl);
+  } catch (err) {
+    console.error(err);
+    alert("Sorry, I couldn't read \"" + file.name + "\". Try a JPG or PNG.");
+  }
+});
+
+function replaceCardImage(card, dataUrl) {
+  pushHistory();
+  card.dataUrl = dataUrl;
+  card.img.src = dataUrl;
+  lastThumbSig = null; // the layout can look identical, so make sure the dashboard preview redraws
+  if (canSave) {
+    store.setImage(projectId, card.id, dataUrl).catch(function (err) {
+      console.error(err);
+      setStatus("Couldn't autosave this image. Use Save project to keep a copy.");
+    });
+  }
+  updateLines();
+  scheduleSave();
+  updateSizeLabel();
+}
+
+addTopicBtn.addEventListener("click", function () {
+  createTopic(null, null);
+});
+
+addNoteBtn.addEventListener("click", function () {
+  createTextNote(null);
+});
+
+function makeDeleteButton(onClick) {
+  const button = document.createElement("button");
+  button.className = "delete-btn";
+  button.textContent = "×";
+  button.title = "Delete";
+  button.addEventListener("click", onClick);
+  return button;
+}
+
+function makeResizeHandle() {
+  const handle = document.createElement("div");
+  handle.className = "resize-handle";
+  handle.title = "Drag to resize";
+  return handle;
+}
+
+function addTopicConnectedTo(el, ref) {
+  const topic = createTopic(null, null);
+  topic.el.style.left = el.offsetLeft + el.offsetWidth + 40 + "px";
+  topic.el.style.top = el.offsetTop + "px";
+  addConnection(ref, { kind: "topic", id: topic.id });
+  updateLines();
+  scheduleSave();
+  topic.textEl.focus({ preventScroll: true });
+}
+
+function textColorFor(hex) {
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+  return brightness > 160 ? "#222" : "white";
+}
+
+// mixes a colour towards white, used to make branch colours from their parent's colour
+function lighten(hex, amount) {
+  function mix(i) {
+    const c = parseInt(hex.slice(i, i + 2), 16);
+    return Math.round(c + (255 - c) * amount).toString(16).padStart(2, "0");
+  }
+  return "#" + mix(1) + mix(3) + mix(5);
+}
+
+function topicName(topic) {
+  return topic.textEl.textContent.trim() || "Untitled topic";
+}
+
+// pass a parent to branch off it, or null for a top-level topic.
+// "saved" is only used when rebuilding a saved board.
+function createTopic(parent, saved) {
+  if (!saved) pushHistory();
+  const topic = {
+    id: saved ? saved.id : nextTopicId++,
+    color: saved ? saved.color
+      : parent ? lighten(parent.color, 0.3)
+      : palette[rootCount++ % palette.length],
+    parent: saved ? null : (parent || null),
+    fmt: saved ? saved.fmt : copyFmt(TOPIC_DEFAULT)
+  };
+
+  const el = document.createElement("div");
+  el.className = "card topic";
+
+  const text = document.createElement("div");
+  text.className = "topic-text";
+  text.contentEditable = "true";
+  text.dataset.placeholder = "Type a topic...";
+  if (saved && saved.text) text.textContent = saved.text;
+  setupTextBox(text, topic.fmt, "topic", false);
+  text.addEventListener("input", function () {
+    if (text.textContent.trim() === "") text.innerHTML = "";
+    refreshDropdowns();
+    updateLines();
+    scheduleSave();
+  });
+
+  const row = document.createElement("label");
+  row.className = "color-row";
+  row.append("Colour");
+  const picker = document.createElement("input");
+  picker.type = "color";
+  picker.value = topic.color;
+  picker.addEventListener("input", function () {
+    topic.color = picker.value;
+    applyTopicColor(topic);
+    scheduleSave();
+  });
+  row.appendChild(picker);
+
+  const parentSelect = document.createElement("select");
+  parentSelect.className = "link-select";
+  parentSelect.addEventListener("change", function () {
+    const id = Number(parentSelect.value);
+    topic.parent = topics.find(function (t) { return t.id === id; }) || null;
+    updateLines();
+    scheduleSave();
+  });
+
+  const handle = makeResizeHandle();
+
+  const addBtn = document.createElement("button");
+  addBtn.type = "button";
+  addBtn.className = "add-child-btn";
+  addBtn.textContent = "+";
+  addBtn.title = "Add a connected topic";
+  addBtn.addEventListener("click", function (e) {
+    e.stopPropagation();
+    addTopicConnectedTo(el, { kind: "note", id: note.id });
+  });
+
+  const focusBtn = document.createElement("button");
+  focusBtn.type = "button";
+  focusBtn.className = "focus-topic-btn";
+  focusBtn.textContent = "⌕";
+  focusBtn.title = "Focus this topic and connected items";
+  focusBtn.addEventListener("click", function (e) {
+    e.stopPropagation();
+    focusTopic(topic);
+  });
+
+  // the + on the right edge adds a new topic branching off this one
+  const addChildBtn = document.createElement("button");
+  addChildBtn.className = "add-child-btn";
+  addChildBtn.textContent = "+";
+  addChildBtn.title = "Add a branch";
+  addChildBtn.addEventListener("click", function () { createTopic(topic, null); });
+
+  el.append(text, row, parentSelect, handle, addChildBtn, focusBtn,
+    makeDeleteButton(function () { deleteTopic(topic); }));
+
+  if (saved) {
+    el.style.left = saved.left + "px";
+    el.style.top = saved.top + "px";
+    el.style.width = saved.width + "px";
+    el.style.zIndex = saved.z;
+  } else if (parent) {
+    // branches go to the right of the parent, fanning out above and below as more are added
+    const i = topics.filter(function (t) { return t.parent === parent; }).length;
+    const shift = Math.ceil(i / 2) * (i % 2 === 1 ? 1 : -1) * 150;
+    el.style.left = parent.el.offsetLeft + parent.el.offsetWidth + 100 + "px";
+    el.style.top = parent.el.offsetTop + shift + "px";
+  } else {
+    // top-level topics appear in the middle of whatever part of the board you are looking at
+    const offset = (topicCount % 6) * 30;
+    const centreX = (board.clientWidth / 2 - panX) / zoom;
+    const centreY = (board.clientHeight / 2 - panY) / zoom;
+    el.style.left = centreX - 100 + offset + "px";
+    el.style.top = centreY - 60 + offset + "px";
+  }
+
+  topic.el = el;
+  topic.textEl = text;
+  topic.parentSelect = parentSelect;
+
+  topic.line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+  topic.line.setAttribute("stroke-width", "4");
+  topic.line.setAttribute("stroke-linecap", "round");
+  svg.appendChild(topic.line);
+
+  topics.push(topic);
+  topicCount++;
+  if (!saved && topic.parent) {
+    addConnection({ kind: "topic", id: topic.parent.id }, { kind: "topic", id: topic.id });
+  }
+
+  world.appendChild(el);
+  makeConnectorDot(el);
+  makeDraggable(el);
+
+  // resizing a topic box scales its text too, relative to where the drag started
+  let resizeBase = { width: 200, size: topic.fmt.size };
+  makeResizable(el, handle, 120, 600,
+    function (width) {
+      topic.fmt.size = clamp(Math.round(resizeBase.size * width / resizeBase.width), MIN_TEXT, MAX_TEXT);
+      applyFormat(text);
+      if (activeEl === text) syncToolbar();
+    },
+    function (startWidth) {
+      resizeBase = { width: startWidth, size: topic.fmt.size };
+    }
+  );
+
+  sizeWatcher.observe(el);
+  applyTopicColor(topic);
+
+  if (!saved) {
+    refreshDropdowns();
+    text.focus({ preventScroll: true });
+    scheduleSave();
+    updateSizeLabel();
+  }
+  return topic;
+}
+
+function applyTopicColor(topic) {
+  topic.el.style.background = topic.color;
+  topic.el.style.color = textColorFor(topic.color);
+  updateLines();
+}
+
+function deleteTopic(topic) {
+  pushHistory();
+  for (let i = connections.length - 1; i >= 0; i--) {
+    if ((connections[i].from.kind === "topic" && connections[i].from.id === topic.id) ||
+        (connections[i].to.kind === "topic" && connections[i].to.id === topic.id)) connections.splice(i, 1);
+  }
+  for (const card of cards) {
+    if (card.topic === topic) card.topic = null;
+  }
+  for (const note of textNotes) {
+    if (note.topic === topic) note.topic = null;
+  }
+  for (const other of topics) {
+    if (other.parent === topic) other.parent = null;
+  }
+  sizeWatcher.unobserve(topic.el);
+  topic.el.remove();
+  topic.line.remove();
+  topics.splice(topics.indexOf(topic), 1);
+  if (activeEl && !activeEl.isConnected) setActive(null);
+  refreshDropdowns();
+  updateLines();
+  scheduleSave();
+  updateSizeLabel();
+}
+
+// "saved" is only used when rebuilding a saved board
+function createCard(dataUrl, saved) {
+  if (!saved) pushHistory();
+  const id = saved ? saved.id : nextCardId++;
+
+  const el = document.createElement("div");
+  el.className = "card image-card pos-bottom";
+
+  if (saved) {
+    el.style.left = saved.left + "px";
+    el.style.top = saved.top + "px";
+    el.style.width = saved.width + "px";
+    el.style.zIndex = saved.z;
+  } else {
+    // new images appear near the top-left of whatever part of the board you are looking at
+    el.style.left = -panX / zoom + 20 + (cardCount % 5) * 40 + "px";
+    el.style.top = -panY / zoom + 20 + (cardCount % 5) * 40 + "px";
+    cardCount++;
+  }
+
+  const img = document.createElement("img");
+  img.src = dataUrl;
+
+  const replaceBtn = document.createElement("button");
+  replaceBtn.className = "replace-btn";
+  replaceBtn.textContent = "Replace";
+  replaceBtn.title = "Swap this picture for a different one. Your notes stay.";
+
+  const select = document.createElement("select");
+  select.title = "Which topic this image belongs to";
+
+  const posSelect = document.createElement("select");
+  posSelect.title = "Where the notes sit";
+  const positionLabels = [
+    ["bottom", "Notes: bottom"],
+    ["top", "Notes: top"],
+    ["left", "Notes: left"],
+    ["right", "Notes: right"]
+  ];
+  for (const p of positionLabels) {
+    posSelect.add(new Option(p[1], p[0]));
+  }
+
+  const controls = document.createElement("div");
+  controls.className = "controls";
+  controls.append(select, posSelect);
+
+  const main = document.createElement("div");
+  main.className = "main";
+  main.append(img, replaceBtn, controls);
+
+  const notes = document.createElement("div");
+  notes.className = "notes";
+  notes.contentEditable = "true";
+  notes.dataset.placeholder = "Click to add notes...";
+  if (saved && saved.notes) notes.textContent = saved.notes;
+  notes.addEventListener("input", function () {
+    if (notes.textContent.trim() === "") notes.innerHTML = "";
+    updateLines();
+    scheduleSave();
+  });
+
+  const handle = makeResizeHandle();
+
+  const card = {
+    id: id,
+    el: el,
+    img: img,
+    select: select,
+    posSelect: posSelect,
+    notesEl: notes,
+    notesPos: "bottom",
+    dataUrl: dataUrl,
+    fmt: saved ? saved.fmt : copyFmt(NOTES_DEFAULT),
+    topic: null
+  };
+
+  setupTextBox(notes, card.fmt, "notes", false);
+
+  replaceBtn.addEventListener("click", function () {
+    replaceTarget = card;
+    replaceInput.click();
+  });
+
+  card.line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+  card.line.setAttribute("stroke-width", "3");
+  card.line.setAttribute("stroke-linecap", "round");
+  svg.appendChild(card.line);
+
+  select.addEventListener("change", function () {
+    const topicId = Number(select.value);
+    card.topic = topics.find(function (t) { return t.id === topicId; }) || null;
+    updateLines();
+    scheduleSave();
+  });
+
+  posSelect.addEventListener("change", function () {
+    setNotesPosition(card, posSelect.value, true);
+  });
+
+  const addBtn = document.createElement("button");
+  addBtn.type = "button";
+  addBtn.className = "add-child-btn";
+  addBtn.textContent = "+";
+  addBtn.title = "Add a connected topic";
+  addBtn.addEventListener("click", function (e) {
+    e.stopPropagation();
+    addTopicConnectedTo(el, { kind: "card", id: card.id });
+  });
+
+  const focusBtn = document.createElement("button");
+  focusBtn.type = "button";
+  focusBtn.className = "focus-topic-btn";
+  focusBtn.textContent = "⌕";
+  focusBtn.title = "Magnify this image and connected items";
+  focusBtn.addEventListener("click", function (e) {
+    e.stopPropagation();
+    focusItem(el);
+  });
+
+  el.append(main, notes, handle, addBtn, focusBtn, makeDeleteButton(function () { deleteCard(card); }));
+  world.appendChild(el);
+  makeConnectorDot(el);
+  makeDraggable(el);
+  makeResizable(el, handle, 120, 900);
+  sizeWatcher.observe(el);
+  cards.push(card);
+
+  if (saved) {
+    setNotesPosition(card, saved.notesPos, false);
+    posSelect.value = saved.notesPos;
+  } else {
+    // the image is stored once, here, so later saves only need the small layout data
+    if (canSave) {
+      store.setImage(projectId, card.id, dataUrl).catch(function (err) {
+        console.error(err);
+        setStatus("Couldn't autosave this image. Use Save project to keep a copy.");
+      });
+    }
+    refreshDropdowns();
+    updateLines();
+    scheduleSave();
+    updateSizeLabel();
+  }
+  return card;
+}
+
+function setNotesPosition(card, pos, adjustWidth) {
+  if (adjustWidth) pushHistory();
+  const wasSide = card.notesPos === "left" || card.notesPos === "right";
+  const isSide = pos === "left" || pos === "right";
+  card.notesPos = pos;
+
+  card.el.classList.remove("pos-bottom", "pos-top", "pos-left", "pos-right");
+  card.el.classList.add("pos-" + pos);
+
+  // side notes need room, so widen the card (and shrink it back again afterwards)
+  if (adjustWidth) {
+    const width = card.el.offsetWidth;
+    if (isSide && !wasSide) {
+      card.el.style.width = Math.min(900, width * SIDE_WIDTH_FACTOR) + "px";
+    } else if (!isSide && wasSide) {
+      card.el.style.width = Math.max(120, width / SIDE_WIDTH_FACTOR) + "px";
+    }
+  }
+  updateLines();
+  scheduleSave();
+}
+
+function deleteCard(card) {
+  pushHistory();
+  for (let i = connections.length - 1; i >= 0; i--) {
+    if ((connections[i].from.kind === "card" && connections[i].from.id === card.id) ||
+        (connections[i].to.kind === "card" && connections[i].to.id === card.id)) connections.splice(i, 1);
+  }
+  sizeWatcher.unobserve(card.el);
+  card.el.remove();
+  card.line.remove();
+  cards.splice(cards.indexOf(card), 1);
+  if (activeEl && !activeEl.isConnected) setActive(null);
+  if (canSave) {
+    store.deleteImage(projectId, card.id).catch(function (err) { console.error(err); });
+  }
+  scheduleSave();
+  updateSizeLabel();
+}
+
+// a free-standing note: an optional heading, a body, and an optional link to a topic.
+// "saved" is only used when rebuilding a saved board.
+function createTextNote(saved) {
+  if (!saved) pushHistory();
+  const note = {
+    id: saved ? saved.id : nextNoteId++,
+    headingFmt: saved ? saved.headingFmt : copyFmt(HEADING_DEFAULT),
+    bodyFmt: saved ? saved.bodyFmt : copyFmt(NOTES_DEFAULT),
+    topic: (!saved && topics.length) ? topics[topics.length - 1] : null
+  };
+
+  const el = document.createElement("div");
+  el.className = "card note-card";
+
+  if (saved) {
+    el.style.left = saved.left + "px";
+    el.style.top = saved.top + "px";
+    el.style.width = saved.width + "px";
+    el.style.zIndex = saved.z;
+  } else {
+    // new notes appear near the top-right of whatever part of the board you are looking at
+    el.style.left = (board.clientWidth - panX) / zoom - 260 + "px";
+    el.style.top = -panY / zoom + 20 + (noteCount % 5) * 40 + "px";
+    noteCount++;
+  }
+
+  const grip = document.createElement("div");
+  grip.className = "note-grip";
+  grip.title = "Drag to move this note";
+
+  const heading = document.createElement("div");
+  heading.className = "note-heading";
+  heading.contentEditable = "true";
+  heading.dataset.placeholder = "Heading (optional)";
+  if (saved && saved.heading) heading.textContent = saved.heading;
+
+  const body = document.createElement("div");
+  body.className = "notes note-body";
+  body.contentEditable = "true";
+  body.dataset.placeholder = "Write your notes...";
+  if (saved && saved.body) body.textContent = saved.body;
+
+  setupTextBox(heading, note.headingFmt, "heading", true);
+  setupTextBox(body, note.bodyFmt, "notes", false);
+
+  heading.addEventListener("input", function () {
+    if (heading.textContent.trim() === "") heading.innerHTML = "";
+    updateLines();
+    scheduleSave();
+  });
+  // a heading is one line, so Enter moves on to the notes underneath
+  heading.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      body.focus({ preventScroll: true });
+    }
+  });
+  body.addEventListener("input", function () {
+    if (body.textContent.trim() === "") body.innerHTML = "";
+    updateLines();
+    scheduleSave();
+  });
+
+  const select = document.createElement("select");
+  select.title = "Which topic this note belongs to";
+  select.addEventListener("change", function () {
+    const topicId = Number(select.value);
+    note.topic = topics.find(function (t) { return t.id === topicId; }) || null;
+    updateLines();
+    scheduleSave();
+  });
+
+  const controls = document.createElement("div");
+  controls.className = "controls";
+  controls.append(select);
+
+  const handle = makeResizeHandle();
+
+  const addBtn = document.createElement("button");
+  addBtn.type = "button";
+  addBtn.className = "add-child-btn";
+  addBtn.textContent = "+";
+  addBtn.title = "Add a connected topic";
+  addBtn.addEventListener("click", function (e) {
+    e.stopPropagation();
+    addTopicConnectedTo(el, { kind: "note", id: note.id });
+  });
+
+  note.el = el;
+  note.headingEl = heading;
+  note.bodyEl = body;
+  note.select = select;
+
+  note.line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+  note.line.setAttribute("stroke-width", "3");
+  note.line.setAttribute("stroke-linecap", "round");
+  svg.appendChild(note.line);
+
+  el.append(grip, heading, body, controls, handle, addBtn,
+    makeDeleteButton(function () { deleteTextNote(note); }));
+  world.appendChild(el);
+  makeConnectorDot(el);
+  makeDraggable(el);
+  makeResizable(el, handle, 140, 700);
+  sizeWatcher.observe(el);
+  textNotes.push(note);
+  if (!saved && note.topic) {
+    addConnection({ kind: "topic", id: note.topic.id }, { kind: "note", id: note.id });
+  }
+
+  if (!saved) {
+    refreshDropdowns();
+    updateLines();
+    heading.focus({ preventScroll: true });
+    scheduleSave();
+    updateSizeLabel();
+  }
+  return note;
+}
+
+function deleteTextNote(note) {
+  pushHistory();
+  for (let i = connections.length - 1; i >= 0; i--) {
+    if ((connections[i].from.kind === "note" && connections[i].from.id === note.id) ||
+        (connections[i].to.kind === "note" && connections[i].to.id === note.id)) connections.splice(i, 1);
+  }
+  sizeWatcher.unobserve(note.el);
+  note.el.remove();
+  note.line.remove();
+  textNotes.splice(textNotes.indexOf(note), 1);
+  if (activeEl && !activeEl.isConnected) setActive(null);
+  scheduleSave();
+  updateSizeLabel();
+}
+
+// fills a "which topic" dropdown and selects the current topic
