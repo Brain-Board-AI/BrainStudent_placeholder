@@ -547,6 +547,7 @@ function createCard(dataUrl, saved) {
     if (saved.notesHtml) notes.innerHTML = saved.notesHtml;
     else if (saved.notes) notes.textContent = saved.notes;
   }
+  for (const oldSlider of notes.querySelectorAll(".notes-size-slider")) oldSlider.remove();
   notes.classList.toggle("notes-empty", !notes.textContent.trim());
   const notesSizeSlider = document.createElement("input");
   notesSizeSlider.type = "range";

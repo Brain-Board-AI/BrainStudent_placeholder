@@ -267,6 +267,8 @@ function buildLayout() {
       };
     }),
     cards: cards.map(function (c) {
+      const notesHtml = c.notesEl.cloneNode(true);
+      for (const slider of notesHtml.querySelectorAll(".notes-size-slider")) slider.remove();
       return {
         id: c.id,
         topicId: c.topic ? c.topic.id : null,
@@ -275,7 +277,7 @@ function buildLayout() {
         top: c.el.offsetTop,
         width: c.el.offsetWidth,
         notes: c.notesEl.innerText,
-        notesHtml: c.notesEl.innerHTML,
+        notesHtml: notesHtml.innerHTML,
         fmt: copyFmt(c.fmt),
         notesSize: {
           stacked: c.notesSize.stacked,
