@@ -239,6 +239,10 @@ function buildLayout() {
         from: { kind: c.from.kind, id: c.from.id },
         to: { kind: c.to.kind, id: c.to.id },
         label: c.label,
+        labelT: clamp(typeof c.labelT === "number" ? c.labelT : 0.5, 0, 1),
+        arrowStart: !!c.arrowStart,
+        arrowEnd: !!c.arrowEnd,
+        lineStyle: ["solid", "dashed", "dotted", "curved"].indexOf(c.lineStyle) >= 0 ? c.lineStyle : "solid",
         fmt: copyFmt(c.fmt)
       };
     }),

@@ -225,6 +225,49 @@ function showConnectionToolbar(connection, fromEl, toEl) {
     }
   });
 
+  const startArrowBtn = document.createElement("button");
+  startArrowBtn.type = "button";
+  startArrowBtn.textContent = "← Arrow";
+  startArrowBtn.classList.toggle("on", !!connection.arrowStart);
+  startArrowBtn.setAttribute("aria-pressed", String(!!connection.arrowStart));
+  startArrowBtn.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+  startArrowBtn.addEventListener("click", function () {
+    pushHistory();
+    connection.arrowStart = !connection.arrowStart;
+    scheduleSave();
+    updateLines();
+    showConnectionToolbar(connection, fromEl, toEl);
+  });
+
+  const endArrowBtn = document.createElement("button");
+  endArrowBtn.type = "button";
+  endArrowBtn.textContent = "Arrow →";
+  endArrowBtn.classList.toggle("on", !!connection.arrowEnd);
+  endArrowBtn.setAttribute("aria-pressed", String(!!connection.arrowEnd));
+  endArrowBtn.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+  endArrowBtn.addEventListener("click", function () {
+    pushHistory();
+    connection.arrowEnd = !connection.arrowEnd;
+    scheduleSave();
+    updateLines();
+    showConnectionToolbar(connection, fromEl, toEl);
+  });
+
+  const styleSelect = document.createElement("select");
+  styleSelect.title = "Connection line style";
+  styleSelect.add(new Option("Solid", "solid"));
+  styleSelect.add(new Option("Dashed", "dashed"));
+  styleSelect.add(new Option("Dotted", "dotted"));
+  styleSelect.add(new Option("Curved", "curved"));
+  styleSelect.value = connection.lineStyle || "solid";
+  styleSelect.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+  styleSelect.addEventListener("change", function () {
+    pushHistory();
+    connection.lineStyle = styleSelect.value;
+    scheduleSave();
+    updateLines();
+  });
+
   const deleteBtn = document.createElement("button");
   deleteBtn.type = "button";
   deleteBtn.className = "connection-delete";
@@ -237,7 +280,7 @@ function showConnectionToolbar(connection, fromEl, toEl) {
     scheduleSave();
   });
 
-  toolbar.append(labelBtn, deleteBtn);
+  toolbar.append(labelBtn, startArrowBtn, endArrowBtn, styleSelect, deleteBtn);
   world.appendChild(toolbar);
   connectionToolbar = toolbar;
   const x1 = fromEl.offsetLeft + fromEl.offsetWidth / 2;
@@ -252,7 +295,17 @@ function addConnection(from, to) {
   if (!from || !to || (from.kind === to.kind && from.id === to.id)) return;
   if (connectionExists(from, to)) return;
   nextConnectionId = Math.max(nextConnectionId, ...connections.map(function (c) { return c.id; }).concat([0])) + 1;
-  connections.push({ id: nextConnectionId, from: from, to: to, label: "", fmt: copyFmt(NOTES_DEFAULT) });
+  connections.push({
+    id: nextConnectionId,
+    from: from,
+    to: to,
+    label: "",
+    labelT: 0.5,
+    arrowStart: false,
+    arrowEnd: false,
+    lineStyle: "solid",
+    fmt: copyFmt(NOTES_DEFAULT)
+  });
 }
 
 function makeConnectorDot(el) {
@@ -305,6 +358,27 @@ function makeConnectorDot(el) {
 
 function updateLines() {
   for (const line of svg.querySelectorAll(".connection-line")) line.remove();
+  for (const defs of svg.querySelectorAll("defs")) defs.remove();
+
+  function boundaryPoint(fromEl, toEl) {
+    const x = fromEl.offsetLeft + fromEl.offsetWidth / 2;
+    const y = fromEl.offsetTop + fromEl.offsetHeight / 2;
+    const tx = toEl.offsetLeft + toEl.offsetWidth / 2;
+    const ty = toEl.offsetTop + toEl.offsetHeight / 2;
+    const dx = tx - x;
+    const dy = ty - y;
+    if (!dx && !dy) return { x: x, y: y };
+
+    const halfWidth = fromEl.offsetWidth / 2;
+    const halfHeight = fromEl.offsetHeight / 2;
+    const scaleX = Math.abs(dx) > 0 ? halfWidth / Math.abs(dx) : Infinity;
+    const scaleY = Math.abs(dy) > 0 ? halfHeight / Math.abs(dy) : Infinity;
+    const scale = Math.min(scaleX, scaleY);
+    return { x: x + dx * scale, y: y + dy * scale };
+  }
+
+  const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+  svg.appendChild(defs);
 
   for (const connection of connections) {
     const fromEl = getItemElement(connection.from);
@@ -312,22 +386,89 @@ function updateLines() {
     if (!fromEl || !toEl) continue;
     const group = document.createElementNS("http://www.w3.org/2000/svg", "g");
     group.classList.add("connection-line");
-    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    const start = boundaryPoint(fromEl, toEl);
+    const end = boundaryPoint(toEl, fromEl);
+    let x1 = start.x;
+    let y1 = start.y;
+    let x2 = end.x;
+    let y2 = end.y;
+    connection.labelT = clamp(typeof connection.labelT === "number" ? connection.labelT : 0.5, 0, 1);
+    connection.lineStyle = connection.lineStyle || "solid";
+    connection.arrowStart = !!connection.arrowStart;
+    connection.arrowEnd = !!connection.arrowEnd;
+
+    const centerX1 = fromEl.offsetLeft + fromEl.offsetWidth / 2;
+    const centerY1 = fromEl.offsetTop + fromEl.offsetHeight / 2;
+    const centerX2 = toEl.offsetLeft + toEl.offsetWidth / 2;
+    const centerY2 = toEl.offsetTop + toEl.offsetHeight / 2;
+    const directionX = centerX2 - centerX1;
+    const directionY = centerY2 - centerY1;
+    const directionLength = Math.sqrt(directionX * directionX + directionY * directionY) || 1;
+    const unitX = directionX / directionLength;
+    const unitY = directionY / directionLength;
+    const arrowSize = clamp(Math.round(directionLength / 18), 5, 14);
+
+    if (connection.arrowStart || connection.arrowEnd) {
+      for (const id of ["arrow-start", "arrow-end"]) {
+        const marker = document.createElementNS("http://www.w3.org/2000/svg", "marker");
+        marker.setAttribute("id", id + "-" + connection.id);
+        marker.setAttribute("markerWidth", String(arrowSize));
+        marker.setAttribute("markerHeight", String(arrowSize));
+        marker.setAttribute("refX", String(arrowSize - 1));
+        marker.setAttribute("refY", String(arrowSize / 2));
+        marker.setAttribute("viewBox", "0 0 " + arrowSize + " " + arrowSize);
+        marker.setAttribute("orient", id === "arrow-start" ? "auto-start-reverse" : "auto");
+        marker.setAttribute("markerUnits", "userSpaceOnUse");
+        marker.setAttribute("overflow", "visible");
+        const arrow = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+        arrow.setAttribute("points", arrowSize + ",0 " + "0," + (arrowSize / 2) + " " + arrowSize + "," + arrowSize);
+        arrow.setAttribute("fill", "none");
+        arrow.setAttribute("stroke", selectedConnectionId === connection.id ? "#4f5fd1" : "#64748b");
+        arrow.setAttribute("stroke-width", "1.5");
+        arrow.setAttribute("stroke-linecap", "round");
+        arrow.setAttribute("stroke-linejoin", "round");
+        marker.appendChild(arrow);
+        defs.appendChild(marker);
+      }
+    }
+
+    if (connection.arrowStart) {
+      x1 -= unitX * arrowSize;
+      y1 -= unitY * arrowSize;
+    }
+    if (connection.arrowEnd) {
+      x2 += unitX * arrowSize;
+      y2 += unitY * arrowSize;
+    }
+
+    let d = "M " + x1 + " " + y1 + " L " + x2 + " " + y2;
+    let cx = (x1 + x2) / 2;
+    let cy = (y1 + y2) / 2;
+    if (connection.lineStyle === "curved") {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const length = Math.sqrt(dx * dx + dy * dy) || 1;
+      cx += -dy / length * 55;
+      cy += dx / length * 55;
+      d = "M " + x1 + " " + y1 + " Q " + cx + " " + cy + " " + x2 + " " + y2;
+    }
+
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "path");
     line.classList.add("connection-visible");
-    line.setAttribute("x1", fromEl.offsetLeft + fromEl.offsetWidth / 2);
-    line.setAttribute("y1", fromEl.offsetTop + fromEl.offsetHeight / 2);
-    line.setAttribute("x2", toEl.offsetLeft + toEl.offsetWidth / 2);
-    line.setAttribute("y2", toEl.offsetTop + toEl.offsetHeight / 2);
+    line.setAttribute("d", d);
     line.setAttribute("stroke", selectedConnectionId === connection.id ? "#4f5fd1" : "#64748b");
     line.setAttribute("stroke-width", selectedConnectionId === connection.id ? "5" : "3");
     line.setAttribute("stroke-linecap", "round");
+    line.setAttribute("fill", "none");
+    if (connection.lineStyle === "dashed") line.setAttribute("stroke-dasharray", "12 8");
+    if (connection.lineStyle === "dotted") line.setAttribute("stroke-dasharray", "2 8");
+    if (connection.arrowStart) line.setAttribute("marker-start", "url(#arrow-start-" + connection.id + ")");
+    if (connection.arrowEnd) line.setAttribute("marker-end", "url(#arrow-end-" + connection.id + ")");
     line.style.cursor = "pointer";
-    const hit = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    const hit = document.createElementNS("http://www.w3.org/2000/svg", "path");
     hit.classList.add("connection-hit");
-    hit.setAttribute("x1", line.getAttribute("x1"));
-    hit.setAttribute("y1", line.getAttribute("y1"));
-    hit.setAttribute("x2", line.getAttribute("x2"));
-    hit.setAttribute("y2", line.getAttribute("y2"));
+    hit.setAttribute("d", d);
+    hit.setAttribute("fill", "none");
     hit.setAttribute("stroke-linecap", "round");
     hit.style.cursor = "pointer";
     hit.addEventListener("pointerdown", function (e) {
@@ -341,8 +482,21 @@ function updateLines() {
 
     if (connection.label) {
       const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
-      text.setAttribute("x", (fromEl.offsetLeft + fromEl.offsetWidth / 2 + toEl.offsetLeft + toEl.offsetWidth / 2) / 2);
-      text.setAttribute("y", (fromEl.offsetTop + fromEl.offsetHeight / 2 + toEl.offsetTop + toEl.offsetHeight / 2) / 2 - 8);
+      let lx;
+      let ly;
+      if (connection.lineStyle === "curved") {
+        lx = (1 - connection.labelT) * (1 - connection.labelT) * x1 +
+          2 * (1 - connection.labelT) * connection.labelT * cx +
+          connection.labelT * connection.labelT * x2;
+        ly = (1 - connection.labelT) * (1 - connection.labelT) * y1 +
+          2 * (1 - connection.labelT) * connection.labelT * cy +
+          connection.labelT * connection.labelT * y2;
+      } else {
+        lx = x1 + (x2 - x1) * connection.labelT;
+        ly = y1 + (y2 - y1) * connection.labelT;
+      }
+      text.setAttribute("x", lx);
+      text.setAttribute("y", ly - 8);
       text.setAttribute("text-anchor", "middle");
       text.setAttribute("fill", "#334155");
       text.setAttribute("stroke", "white");
@@ -357,10 +511,59 @@ function updateLines() {
       applyFormat(text);
       text.addEventListener("pointerdown", function (e) {
         e.stopPropagation();
+        pushHistory();
+        text.setPointerCapture(e.pointerId);
         selectedConnectionId = connection.id;
         setActive(text);
-        updateLines();
         showConnectionToolbar(connection, fromEl, toEl);
+      });
+      text.addEventListener("pointermove", function (e) {
+        if (!text.hasPointerCapture(e.pointerId)) return;
+        const rect = board.getBoundingClientRect();
+        const px = (e.clientX - rect.left - panX) / zoom;
+        const py = (e.clientY - rect.top - panY) / zoom;
+        let bestT = 0.5;
+        let bestDistance = Infinity;
+        const steps = connection.lineStyle === "curved" ? 40 : 1;
+        for (let i = 0; i <= steps * 10; i++) {
+          const t = i / (steps * 10);
+          let qx;
+          let qy;
+          if (connection.lineStyle === "curved") {
+            qx = (1 - t) * (1 - t) * x1 + 2 * (1 - t) * t * cx + t * t * x2;
+            qy = (1 - t) * (1 - t) * y1 + 2 * (1 - t) * t * cy + t * t * y2;
+          } else {
+            qx = x1 + (x2 - x1) * t;
+            qy = y1 + (y2 - y1) * t;
+          }
+          const distance = (px - qx) * (px - qx) + (py - qy) * (py - qy);
+          if (distance < bestDistance) {
+            bestDistance = distance;
+            bestT = t;
+          }
+        }
+        connection.labelT = clamp(bestT, 0, 1);
+        text.setAttribute("x", (function () {
+          if (connection.lineStyle === "curved") {
+            return (1 - bestT) * (1 - bestT) * x1 +
+              2 * (1 - bestT) * bestT * cx + bestT * bestT * x2;
+          }
+          return x1 + (x2 - x1) * bestT;
+        })());
+        text.setAttribute("y", (function () {
+          let qy;
+          if (connection.lineStyle === "curved") {
+            qy = (1 - bestT) * (1 - bestT) * y1 +
+              2 * (1 - bestT) * bestT * cy + bestT * bestT * y2;
+          } else {
+            qy = y1 + (y2 - y1) * bestT;
+          }
+          return qy - 8;
+        })());
+      });
+      text.addEventListener("pointerup", function (e) {
+        if (text.hasPointerCapture(e.pointerId)) text.releasePointerCapture(e.pointerId);
+        scheduleSave();
       });
       group.appendChild(text);
     }

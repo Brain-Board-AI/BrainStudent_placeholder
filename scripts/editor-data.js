@@ -168,23 +168,27 @@ function restoreBoard(data, images) {
           from: from,
           to: to,
           label: String(raw.label || "").slice(0, 120),
+          labelT: clamp(typeof raw.labelT === "number" ? raw.labelT : 0.5, 0, 1),
+          arrowStart: !!raw.arrowStart,
+          arrowEnd: !!raw.arrowEnd,
+          lineStyle: ["solid", "dashed", "dotted", "curved"].indexOf(raw.lineStyle) >= 0 ? raw.lineStyle : "solid",
           fmt: cleanFmt(raw.fmt, NOTES_DEFAULT)
         });
       }
     } else {
       for (const topic of topics) {
         if (topic.parent) {
-          connections.push({ id: nextConnectionId++, from: { kind: "topic", id: topic.parent.id }, to: { kind: "topic", id: topic.id }, label: "", fmt: copyFmt(NOTES_DEFAULT) });
+          connections.push({ id: nextConnectionId++, from: { kind: "topic", id: topic.parent.id }, to: { kind: "topic", id: topic.id }, label: "", labelT: 0.5, arrowStart: false, arrowEnd: false, lineStyle: "solid", fmt: copyFmt(NOTES_DEFAULT) });
         }
       }
       for (const card of cards) {
         if (card.topic) {
-          connections.push({ id: nextConnectionId++, from: { kind: "topic", id: card.topic.id }, to: { kind: "card", id: card.id }, label: "", fmt: copyFmt(NOTES_DEFAULT) });
+          connections.push({ id: nextConnectionId++, from: { kind: "topic", id: card.topic.id }, to: { kind: "card", id: card.id }, label: "", labelT: 0.5, arrowStart: false, arrowEnd: false, lineStyle: "solid", fmt: copyFmt(NOTES_DEFAULT) });
         }
       }
       for (const note of textNotes) {
         if (note.topic) {
-          connections.push({ id: nextConnectionId++, from: { kind: "topic", id: note.topic.id }, to: { kind: "note", id: note.id }, label: "", fmt: copyFmt(NOTES_DEFAULT) });
+          connections.push({ id: nextConnectionId++, from: { kind: "topic", id: note.topic.id }, to: { kind: "note", id: note.id }, label: "", labelT: 0.5, arrowStart: false, arrowEnd: false, lineStyle: "solid", fmt: copyFmt(NOTES_DEFAULT) });
         }
       }
     }
