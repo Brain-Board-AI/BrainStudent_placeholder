@@ -600,16 +600,16 @@ body.study-mode .progress-map-panel { display: none !important; }
 .pos-bottom .notes-size-slider { bottom: -13px; }
 .pos-top .notes-size-slider { top: -13px; }
 .notes-size-slider.vertical {
-  top: 50%;
+  top: auto;
+  bottom: 24px;
   width: 18px;
   height: 90px;
   writing-mode: vertical-lr;
   direction: rtl;
-  transform: translateY(-50%);
   cursor: ew-resize;
 }
-.pos-left .notes-size-slider.vertical { left: -13px; }
-.pos-right .notes-size-slider.vertical { right: -13px; }
+.pos-left .notes-size-slider.vertical,
+.pos-right .notes-size-slider.vertical { left: -13px; }
 
 /* rounded corners and a thin divider for each layout */
 .pos-bottom .main  { border-radius: 8px 8px 0 0; }
