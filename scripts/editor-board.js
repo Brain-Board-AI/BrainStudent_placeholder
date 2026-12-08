@@ -204,6 +204,23 @@ function hideConnectionToolbar() {
   updateLines();
 }
 
+function nextConnectionLabelPosition(labels) {
+  const positions = labels.map(function (label) {
+    return clamp(typeof label.t === "number" ? label.t : 0.5, 0, 1);
+  }).sort(function (a, b) { return a - b; });
+  let gapStart = 0;
+  let largestGap = positions.length ? positions[0] : 1;
+  for (let i = 1; i <= positions.length; i++) {
+    const start = positions[i - 1];
+    const end = i < positions.length ? positions[i] : 1;
+    if (end - start > largestGap) {
+      gapStart = start;
+      largestGap = end - start;
+    }
+  }
+  return gapStart + largestGap / 2;
+}
+
 function showConnectionToolbar(connection, fromEl, toEl) {
   if (connectionToolbar) connectionToolbar.remove();
   selectedConnectionId = connection.id;
@@ -211,47 +228,49 @@ function showConnectionToolbar(connection, fromEl, toEl) {
   const toolbar = document.createElement("div");
   toolbar.className = "connection-toolbar";
 
-  const labelBtn = document.createElement("button");
-  labelBtn.type = "button";
-  labelBtn.textContent = "Connection label";
-  labelBtn.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
-  labelBtn.addEventListener("click", function () {
-    const label = prompt("Connection label (leave blank for none):", connection.label || "");
-    if (label !== null) {
+  connection.labels = Array.isArray(connection.labels) ? connection.labels : [];
+  connection.labels.forEach(function (item, index) {
+    const editLabelBtn = document.createElement("button");
+    editLabelBtn.type = "button";
+    editLabelBtn.textContent = "Label " + (index + 1);
+    editLabelBtn.title = item.text;
+    editLabelBtn.setAttribute("aria-label", "Edit connection label " + (index + 1));
+    editLabelBtn.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+    editLabelBtn.addEventListener("click", function () {
+      const label = prompt("Edit connection label (leave blank to remove):", item.text);
+      if (label !== null) {
+        pushHistory();
+        if (label.trim()) {
+          item.text = label.slice(0, 120);
+        } else {
+          connection.labels.splice(index, 1);
+        }
+        scheduleSave();
+        updateLines();
+        showConnectionToolbar(connection, fromEl, toEl);
+      }
+    });
+    toolbar.appendChild(editLabelBtn);
+  });
+
+  const addLabelBtn = document.createElement("button");
+  addLabelBtn.type = "button";
+  addLabelBtn.textContent = "Add label";
+  addLabelBtn.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+  addLabelBtn.addEventListener("click", function () {
+    const label = prompt("Connection label:");
+    if (label !== null && label.trim()) {
       pushHistory();
-      connection.label = label.slice(0, 120);
+      connection.labels.push({
+        text: label.slice(0, 120),
+        t: nextConnectionLabelPosition(connection.labels)
+      });
       scheduleSave();
       updateLines();
+      showConnectionToolbar(connection, fromEl, toEl);
     }
   });
-
-  const startArrowBtn = document.createElement("button");
-  startArrowBtn.type = "button";
-  startArrowBtn.textContent = "← Arrow";
-  startArrowBtn.classList.toggle("on", !!connection.arrowStart);
-  startArrowBtn.setAttribute("aria-pressed", String(!!connection.arrowStart));
-  startArrowBtn.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
-  startArrowBtn.addEventListener("click", function () {
-    pushHistory();
-    connection.arrowStart = !connection.arrowStart;
-    scheduleSave();
-    updateLines();
-    showConnectionToolbar(connection, fromEl, toEl);
-  });
-
-  const endArrowBtn = document.createElement("button");
-  endArrowBtn.type = "button";
-  endArrowBtn.textContent = "Arrow →";
-  endArrowBtn.classList.toggle("on", !!connection.arrowEnd);
-  endArrowBtn.setAttribute("aria-pressed", String(!!connection.arrowEnd));
-  endArrowBtn.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
-  endArrowBtn.addEventListener("click", function () {
-    pushHistory();
-    connection.arrowEnd = !connection.arrowEnd;
-    scheduleSave();
-    updateLines();
-    showConnectionToolbar(connection, fromEl, toEl);
-  });
+  toolbar.appendChild(addLabelBtn);
 
   const styleSelect = document.createElement("select");
   styleSelect.title = "Connection line style";
@@ -280,7 +299,7 @@ function showConnectionToolbar(connection, fromEl, toEl) {
     scheduleSave();
   });
 
-  toolbar.append(labelBtn, startArrowBtn, endArrowBtn, styleSelect, deleteBtn);
+  toolbar.append(styleSelect, deleteBtn);
   world.appendChild(toolbar);
   connectionToolbar = toolbar;
   const x1 = fromEl.offsetLeft + fromEl.offsetWidth / 2;
@@ -299,10 +318,7 @@ function addConnection(from, to) {
     id: nextConnectionId,
     from: from,
     to: to,
-    label: "",
-    labelT: 0.5,
-    arrowStart: false,
-    arrowEnd: false,
+    labels: [],
     lineStyle: "solid",
     fmt: copyFmt(NOTES_DEFAULT)
   });
@@ -358,7 +374,6 @@ function makeConnectorDot(el) {
 
 function updateLines() {
   for (const line of svg.querySelectorAll(".connection-line")) line.remove();
-  for (const defs of svg.querySelectorAll("defs")) defs.remove();
 
   function boundaryPoint(fromEl, toEl) {
     const x = fromEl.offsetLeft + fromEl.offsetWidth / 2;
@@ -377,9 +392,6 @@ function updateLines() {
     return { x: x + dx * scale, y: y + dy * scale };
   }
 
-  const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
-  svg.appendChild(defs);
-
   for (const connection of connections) {
     const fromEl = getItemElement(connection.from);
     const toEl = getItemElement(connection.to);
@@ -388,58 +400,12 @@ function updateLines() {
     group.classList.add("connection-line");
     const start = boundaryPoint(fromEl, toEl);
     const end = boundaryPoint(toEl, fromEl);
-    let x1 = start.x;
-    let y1 = start.y;
-    let x2 = end.x;
-    let y2 = end.y;
-    connection.labelT = clamp(typeof connection.labelT === "number" ? connection.labelT : 0.5, 0, 1);
+    const x1 = start.x;
+    const y1 = start.y;
+    const x2 = end.x;
+    const y2 = end.y;
+    connection.labels = Array.isArray(connection.labels) ? connection.labels : [];
     connection.lineStyle = connection.lineStyle || "solid";
-    connection.arrowStart = !!connection.arrowStart;
-    connection.arrowEnd = !!connection.arrowEnd;
-
-    const centerX1 = fromEl.offsetLeft + fromEl.offsetWidth / 2;
-    const centerY1 = fromEl.offsetTop + fromEl.offsetHeight / 2;
-    const centerX2 = toEl.offsetLeft + toEl.offsetWidth / 2;
-    const centerY2 = toEl.offsetTop + toEl.offsetHeight / 2;
-    const directionX = centerX2 - centerX1;
-    const directionY = centerY2 - centerY1;
-    const directionLength = Math.sqrt(directionX * directionX + directionY * directionY) || 1;
-    const unitX = directionX / directionLength;
-    const unitY = directionY / directionLength;
-    const arrowSize = clamp(Math.round(directionLength / 18), 5, 14);
-
-    if (connection.arrowStart || connection.arrowEnd) {
-      for (const id of ["arrow-start", "arrow-end"]) {
-        const marker = document.createElementNS("http://www.w3.org/2000/svg", "marker");
-        marker.setAttribute("id", id + "-" + connection.id);
-        marker.setAttribute("markerWidth", String(arrowSize));
-        marker.setAttribute("markerHeight", String(arrowSize));
-        marker.setAttribute("refX", String(arrowSize - 1));
-        marker.setAttribute("refY", String(arrowSize / 2));
-        marker.setAttribute("viewBox", "0 0 " + arrowSize + " " + arrowSize);
-        marker.setAttribute("orient", id === "arrow-start" ? "auto-start-reverse" : "auto");
-        marker.setAttribute("markerUnits", "userSpaceOnUse");
-        marker.setAttribute("overflow", "visible");
-        const arrow = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
-        arrow.setAttribute("points", arrowSize + ",0 " + "0," + (arrowSize / 2) + " " + arrowSize + "," + arrowSize);
-        arrow.setAttribute("fill", "none");
-        arrow.setAttribute("stroke", selectedConnectionId === connection.id ? "#4f5fd1" : "#64748b");
-        arrow.setAttribute("stroke-width", "1.5");
-        arrow.setAttribute("stroke-linecap", "round");
-        arrow.setAttribute("stroke-linejoin", "round");
-        marker.appendChild(arrow);
-        defs.appendChild(marker);
-      }
-    }
-
-    if (connection.arrowStart) {
-      x1 -= unitX * arrowSize;
-      y1 -= unitY * arrowSize;
-    }
-    if (connection.arrowEnd) {
-      x2 += unitX * arrowSize;
-      y2 += unitY * arrowSize;
-    }
 
     let d = "M " + x1 + " " + y1 + " L " + x2 + " " + y2;
     let cx = (x1 + x2) / 2;
@@ -462,8 +428,6 @@ function updateLines() {
     line.setAttribute("fill", "none");
     if (connection.lineStyle === "dashed") line.setAttribute("stroke-dasharray", "12 8");
     if (connection.lineStyle === "dotted") line.setAttribute("stroke-dasharray", "2 8");
-    if (connection.arrowStart) line.setAttribute("marker-start", "url(#arrow-start-" + connection.id + ")");
-    if (connection.arrowEnd) line.setAttribute("marker-end", "url(#arrow-end-" + connection.id + ")");
     line.style.cursor = "pointer";
     const hit = document.createElementNS("http://www.w3.org/2000/svg", "path");
     hit.classList.add("connection-hit");
@@ -480,20 +444,23 @@ function updateLines() {
     });
     group.append(line, hit);
 
-    if (connection.label) {
+    for (let labelIndex = 0; labelIndex < connection.labels.length; labelIndex++) {
+      const label = connection.labels[labelIndex];
+      if (!label || typeof label.text !== "string" || !label.text.trim()) continue;
+      label.t = clamp(typeof label.t === "number" ? label.t : 0.5, 0, 1);
       const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
       let lx;
       let ly;
       if (connection.lineStyle === "curved") {
-        lx = (1 - connection.labelT) * (1 - connection.labelT) * x1 +
-          2 * (1 - connection.labelT) * connection.labelT * cx +
-          connection.labelT * connection.labelT * x2;
-        ly = (1 - connection.labelT) * (1 - connection.labelT) * y1 +
-          2 * (1 - connection.labelT) * connection.labelT * cy +
-          connection.labelT * connection.labelT * y2;
+        lx = (1 - label.t) * (1 - label.t) * x1 +
+          2 * (1 - label.t) * label.t * cx +
+          label.t * label.t * x2;
+        ly = (1 - label.t) * (1 - label.t) * y1 +
+          2 * (1 - label.t) * label.t * cy +
+          label.t * label.t * y2;
       } else {
-        lx = x1 + (x2 - x1) * connection.labelT;
-        ly = y1 + (y2 - y1) * connection.labelT;
+        lx = x1 + (x2 - x1) * label.t;
+        ly = y1 + (y2 - y1) * label.t;
       }
       text.setAttribute("x", lx);
       text.setAttribute("y", ly - 8);
@@ -504,7 +471,8 @@ function updateLines() {
       text.setAttribute("paint-order", "stroke");
       text.classList.add("connection-label");
       text.dataset.connectionId = String(connection.id);
-      text.textContent = connection.label;
+      text.dataset.labelIndex = String(labelIndex);
+      text.textContent = label.text;
       connection.fmt = connection.fmt || copyFmt(NOTES_DEFAULT);
       text.fmt = connection.fmt;
       text.fmtKind = "connection";
@@ -542,7 +510,7 @@ function updateLines() {
             bestT = t;
           }
         }
-        connection.labelT = clamp(bestT, 0, 1);
+        label.t = clamp(bestT, 0, 1);
         text.setAttribute("x", (function () {
           if (connection.lineStyle === "curved") {
             return (1 - bestT) * (1 - bestT) * x1 +
@@ -572,7 +540,8 @@ function updateLines() {
 
   if (activeEl && activeEl.fmtKind === "connection" && !activeEl.isConnected) {
     const refreshed = svg.querySelector(
-      '.connection-label[data-connection-id="' + activeEl.dataset.connectionId + '"]'
+      '.connection-label[data-connection-id="' + activeEl.dataset.connectionId +
+      '"][data-label-index="' + activeEl.dataset.labelIndex + '"]'
     );
     if (refreshed) {
       activeEl.classList.remove("fmt-active");

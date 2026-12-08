@@ -238,10 +238,12 @@ function buildLayout() {
         id: c.id,
         from: { kind: c.from.kind, id: c.from.id },
         to: { kind: c.to.kind, id: c.to.id },
-        label: c.label,
-        labelT: clamp(typeof c.labelT === "number" ? c.labelT : 0.5, 0, 1),
-        arrowStart: !!c.arrowStart,
-        arrowEnd: !!c.arrowEnd,
+        labels: (Array.isArray(c.labels) ? c.labels : []).map(function (label) {
+          return {
+            text: String(label.text || "").slice(0, 120),
+            t: clamp(typeof label.t === "number" ? label.t : 0.5, 0, 1)
+          };
+        }),
         lineStyle: ["solid", "dashed", "dotted", "curved"].indexOf(c.lineStyle) >= 0 ? c.lineStyle : "solid",
         fmt: copyFmt(c.fmt)
       };

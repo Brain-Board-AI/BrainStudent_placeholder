@@ -263,16 +263,21 @@ function getContentFields(layout) {
     }
   }
   for (const connection of Array.isArray(layout.connections) ? layout.connections : []) {
-    if (!connection || !connection.from || !connection.to ||
-        typeof connection.label !== "string" || !connection.label.trim()) continue;
+    if (!connection || !connection.from || !connection.to) continue;
     const target = connection.to;
     if (["topic", "card", "note"].indexOf(target.kind) < 0 || target.id == null) continue;
-    fields.push({
-      kind: target.kind,
-      id: target.id,
-      label: "Connection label",
-      text: connection.label
-    });
+    const labels = Array.isArray(connection.labels)
+      ? connection.labels
+      : typeof connection.label === "string" ? [{ text: connection.label }] : [];
+    for (const label of labels) {
+      if (!label || typeof label.text !== "string" || !label.text.trim()) continue;
+      fields.push({
+        kind: target.kind,
+        id: target.id,
+        label: "Connection label",
+        text: label.text
+      });
+    }
   }
   return fields;
 }

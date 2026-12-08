@@ -163,14 +163,23 @@ function restoreBoard(data, images) {
         const from = { kind: raw.from.kind, id: num(raw.from.id, 0) };
         const to = { kind: raw.to.kind, id: num(raw.to.id, 0) };
         if (connectionExists(from, to)) continue;
+        const labels = Array.isArray(raw.labels)
+          ? raw.labels.filter(function (label) {
+            return label && typeof label.text === "string" && label.text.trim();
+          }).map(function (label) {
+            return {
+              text: label.text.slice(0, 120),
+              t: clamp(typeof label.t === "number" ? label.t : 0.5, 0, 1)
+            };
+          })
+          : typeof raw.label === "string" && raw.label.trim()
+            ? [{ text: raw.label.slice(0, 120), t: clamp(typeof raw.labelT === "number" ? raw.labelT : 0.5, 0, 1) }]
+            : [];
         connections.push({
           id: num(raw.id, nextConnectionId++),
           from: from,
           to: to,
-          label: String(raw.label || "").slice(0, 120),
-          labelT: clamp(typeof raw.labelT === "number" ? raw.labelT : 0.5, 0, 1),
-          arrowStart: !!raw.arrowStart,
-          arrowEnd: !!raw.arrowEnd,
+          labels: labels,
           lineStyle: ["solid", "dashed", "dotted", "curved"].indexOf(raw.lineStyle) >= 0 ? raw.lineStyle : "solid",
           fmt: cleanFmt(raw.fmt, NOTES_DEFAULT)
         });
@@ -178,17 +187,17 @@ function restoreBoard(data, images) {
     } else {
       for (const topic of topics) {
         if (topic.parent) {
-          connections.push({ id: nextConnectionId++, from: { kind: "topic", id: topic.parent.id }, to: { kind: "topic", id: topic.id }, label: "", labelT: 0.5, arrowStart: false, arrowEnd: false, lineStyle: "solid", fmt: copyFmt(NOTES_DEFAULT) });
+          connections.push({ id: nextConnectionId++, from: { kind: "topic", id: topic.parent.id }, to: { kind: "topic", id: topic.id }, labels: [], lineStyle: "solid", fmt: copyFmt(NOTES_DEFAULT) });
         }
       }
       for (const card of cards) {
         if (card.topic) {
-          connections.push({ id: nextConnectionId++, from: { kind: "topic", id: card.topic.id }, to: { kind: "card", id: card.id }, label: "", labelT: 0.5, arrowStart: false, arrowEnd: false, lineStyle: "solid", fmt: copyFmt(NOTES_DEFAULT) });
+          connections.push({ id: nextConnectionId++, from: { kind: "topic", id: card.topic.id }, to: { kind: "card", id: card.id }, labels: [], lineStyle: "solid", fmt: copyFmt(NOTES_DEFAULT) });
         }
       }
       for (const note of textNotes) {
         if (note.topic) {
-          connections.push({ id: nextConnectionId++, from: { kind: "topic", id: note.topic.id }, to: { kind: "note", id: note.id }, label: "", labelT: 0.5, arrowStart: false, arrowEnd: false, lineStyle: "solid", fmt: copyFmt(NOTES_DEFAULT) });
+          connections.push({ id: nextConnectionId++, from: { kind: "topic", id: note.topic.id }, to: { kind: "note", id: note.id }, labels: [], lineStyle: "solid", fmt: copyFmt(NOTES_DEFAULT) });
         }
       }
     }
