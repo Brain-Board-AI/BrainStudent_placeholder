@@ -140,7 +140,7 @@
   // decides what gets covered: every note that has text, plus sub-topic names if that box is ticked
   function buildItems() {
     items = [];
-    const focusedIds = topicFocus ? connectedItems(topicFocus.topic) : null;
+    const focusedIds = topicFocus ? directlyConnectedItems(topicFocus.topic) : null;
     for (const card of cards) {
       if (focusedIds && !focusedIds.has("card:" + card.id)) continue;
       const hasText = card.notesEl.textContent.trim() !== "";
