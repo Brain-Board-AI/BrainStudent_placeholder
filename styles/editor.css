@@ -479,6 +479,10 @@ body.study-mode .progress-map-panel { display: none !important; }
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
   transform: translateY(-50%);
 }
+.image-pin.pin-label-left .image-pin-label {
+  right: calc(100% + 5px);
+  left: auto;
+}
 .image-area .focus-topic-btn {
   left: 6px;
   bottom: 6px;

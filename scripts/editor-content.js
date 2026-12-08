@@ -296,7 +296,10 @@ function createTopic(parent, saved) {
   text.className = "topic-text";
   text.contentEditable = "true";
   text.dataset.placeholder = "Type a topic...";
-  if (saved && saved.text) text.innerText = saved.text;
+  if (saved) {
+    if (saved.html) text.innerHTML = saved.html;
+    else if (saved.text) text.innerText = saved.text;
+  }
   setupTextBox(text, topic.fmt, "topic", false);
   text.addEventListener("input", function () {
     if (text.textContent.trim() === "") text.innerHTML = "";
@@ -452,6 +455,9 @@ function renderImagePins(card) {
     const label = document.createElement("span");
     label.className = "image-pin-label";
     label.textContent = pin.label;
+    if (pin.x <= 0.5) {
+      marker.classList.add("pin-label-left");
+    }
     marker.append(dot, label);
     marker.addEventListener("click", function (e) {
       e.stopPropagation();
@@ -537,7 +543,10 @@ function createCard(dataUrl, saved) {
   notes.className = "notes";
   notes.contentEditable = "true";
   notes.dataset.placeholder = "Click to add notes...";
-  if (saved && saved.notes) notes.textContent = saved.notes;
+  if (saved) {
+    if (saved.notesHtml) notes.innerHTML = saved.notesHtml;
+    else if (saved.notes) notes.textContent = saved.notes;
+  }
   notes.classList.toggle("notes-empty", !notes.textContent.trim());
   const notesSizeSlider = document.createElement("input");
   notesSizeSlider.type = "range";
@@ -806,13 +815,19 @@ function createTextNote(saved, connectedFrom) {
   heading.className = "note-heading";
   heading.contentEditable = "true";
   heading.dataset.placeholder = "Heading (optional)";
-  if (saved && saved.heading) heading.textContent = saved.heading;
+  if (saved) {
+    if (saved.headingHtml) heading.innerHTML = saved.headingHtml;
+    else if (saved.heading) heading.textContent = saved.heading;
+  }
 
   const body = document.createElement("div");
   body.className = "notes note-body";
   body.contentEditable = "true";
   body.dataset.placeholder = "Write your notes...";
-  if (saved && saved.body) body.textContent = saved.body;
+  if (saved) {
+    if (saved.bodyHtml) body.innerHTML = saved.bodyHtml;
+    else if (saved.body) body.textContent = saved.body;
+  }
 
   setupTextBox(heading, note.headingFmt, "heading", true);
   setupTextBox(body, note.bodyFmt, "notes", false);

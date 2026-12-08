@@ -256,6 +256,7 @@ function buildLayout() {
       return {
         id: t.id,
         text: t.textEl.innerText,
+        html: t.textEl.innerHTML,
         color: t.color,
         parentId: t.parent ? t.parent.id : null,
         left: t.el.offsetLeft,
@@ -274,6 +275,7 @@ function buildLayout() {
         top: c.el.offsetTop,
         width: c.el.offsetWidth,
         notes: c.notesEl.innerText,
+        notesHtml: c.notesEl.innerHTML,
         fmt: copyFmt(c.fmt),
         notesSize: {
           stacked: c.notesSize.stacked,
@@ -294,6 +296,8 @@ function buildLayout() {
         width: n.el.offsetWidth,
         heading: n.headingEl.textContent,
         body: n.bodyEl.innerText,
+        headingHtml: n.headingEl.innerHTML,
+        bodyHtml: n.bodyEl.innerHTML,
         headingFmt: copyFmt(n.headingFmt),
         bodyFmt: copyFmt(n.bodyFmt),
         z: Number(n.el.style.zIndex) || 1

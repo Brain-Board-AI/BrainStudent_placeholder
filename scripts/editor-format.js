@@ -116,12 +116,55 @@ function changeFormat(change) {
   if (!targets.length) return;
   pushHistory();
   for (const el of targets) {
-    change(el.fmt);
-    applyFormat(el);
+    const selection = getActiveTextSelection(el);
+    if (selection) {
+      applySelectionFormat(selection, el, change);
+    } else {
+      change(el.fmt);
+      applyFormat(el);
+    }
   }
   syncToolbar();
   updateLines();
   scheduleSave();
+}
+
+function getActiveTextSelection(el) {
+  const selection = window.getSelection();
+  if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
+  const range = selection.getRangeAt(0);
+  if (!el.contains(range.startContainer) || !el.contains(range.endContainer)) return null;
+  return range;
+}
+
+function selectionUsesStyle(el, style, selectedValue) {
+  const range = getActiveTextSelection(el);
+  if (!range) return null;
+  let node = range.startContainer.nodeType === Node.TEXT_NODE
+    ? range.startContainer.parentElement
+    : range.startContainer;
+  if (!node || !el.contains(node)) node = el;
+  const value = window.getComputedStyle(node)[style];
+  return selectedValue.test(value);
+}
+
+function applySelectionFormat(range, el, change) {
+  const f = copyFmt(el.fmt);
+  change(f);
+  const fragment = range.extractContents();
+  const span = document.createElement("span");
+  span.style.fontFamily = FONTS[f.font].css;
+  span.style.fontSize = f.size + "px";
+  span.style.fontWeight = f.bold ? "bold" : "normal";
+  span.style.fontStyle = f.italic ? "italic" : "normal";
+  span.appendChild(fragment);
+  range.insertNode(span);
+
+  const selection = window.getSelection();
+  selection.removeAllRanges();
+  const nextRange = document.createRange();
+  nextRange.selectNodeContents(span);
+  selection.addRange(nextRange);
 }
 
 // connects a topic, heading or notes box to the styling bar.
@@ -146,9 +189,11 @@ function setupTextBox(el, fmt, kind, singleLine) {
     if (key !== "b" && key !== "i") return;
     e.preventDefault();
     setActive(el);
+    const selectedBold = key === "b" ? selectionUsesStyle(el, "fontWeight", /^(bold|700)$/) : null;
+    const selectedItalic = key === "i" ? selectionUsesStyle(el, "fontStyle", /^italic$/) : null;
     changeFormat(function (f) {
-      if (key === "b") f.bold = !f.bold;
-      else f.italic = !f.italic;
+      if (key === "b") f.bold = selectedBold == null ? !f.bold : !selectedBold;
+      else f.italic = selectedItalic == null ? !f.italic : !selectedItalic;
     });
   });
 }
@@ -194,13 +239,15 @@ sizeUpBtn.addEventListener("click", function () {
 boldBtn.addEventListener("click", function () {
   const targets = getFormatTargets();
   if (!targets.length) return;
-  const bold = !targets[0].fmt.bold;
+  const selectionBold = selectionUsesStyle(targets[0], "fontWeight", /^(bold|700)$/);
+  const bold = selectionBold == null ? !targets[0].fmt.bold : !selectionBold;
   changeFormat(function (f) { f.bold = bold; });
 });
 italicBtn.addEventListener("click", function () {
   const targets = getFormatTargets();
   if (!targets.length) return;
-  const italic = !targets[0].fmt.italic;
+  const selectionItalic = selectionUsesStyle(targets[0], "fontStyle", /^italic$/);
+  const italic = selectionItalic == null ? !targets[0].fmt.italic : !selectionItalic;
   changeFormat(function (f) { f.italic = italic; });
 });
 
@@ -216,8 +263,12 @@ sizeInput.addEventListener("input", function () {
     sizeChangeHistoryPushed = true;
   }
   for (const el of targets) {
-    el.fmt.size = n;
-    applyFormat(el);
+    const range = getActiveTextSelection(el);
+    if (range) applySelectionFormat(range, el, function (f) { f.size = n; });
+    else {
+      el.fmt.size = n;
+      applyFormat(el);
+    }
   }
   updateLines();
   scheduleSave();
@@ -229,8 +280,14 @@ sizeInput.addEventListener("change", function () {
   sizeChangeHistoryPushed = false;
   const n = Math.round(Number(sizeInput.value));
   for (const el of targets) {
-    el.fmt.size = clamp(Number.isFinite(n) ? n : el.fmt.size, MIN_TEXT, MAX_TEXT);
-    applyFormat(el);
+    const range = getActiveTextSelection(el);
+    if (range) applySelectionFormat(range, el, function (f) {
+      f.size = clamp(Number.isFinite(n) ? n : f.size, MIN_TEXT, MAX_TEXT);
+    });
+    else {
+      el.fmt.size = clamp(Number.isFinite(n) ? n : el.fmt.size, MIN_TEXT, MAX_TEXT);
+      applyFormat(el);
+    }
   }
   syncToolbar();
   updateLines();

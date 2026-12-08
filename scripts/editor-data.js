@@ -11,6 +11,7 @@ function cleanTopic(s) {
   return {
     id: num(s.id, 0),
     text: String(s.text || ""),
+    html: typeof s.html === "string" ? s.html : "",
     color: /^#[0-9a-f]{6}$/i.test(s.color) ? s.color : "#4f5fd1",
     parentId: s.parentId == null ? null : num(s.parentId, null),
     left: num(s.left, 0),
@@ -32,6 +33,7 @@ function cleanCard(s) {
     top: num(s.top, 0),
     width: clamp(num(s.width, 250), 120, 900),
     notes: String(s.notes || ""),
+    notesHtml: typeof s.notesHtml === "string" ? s.notesHtml : "",
     fmt: cleanFmt(s.fmt, NOTES_DEFAULT),
     notesSize: {
       stacked: num(notesSize.stacked, 0) >= 60 ? clamp(num(notesSize.stacked, 0), 60, 600) : null,
@@ -60,6 +62,8 @@ function cleanTextNote(s) {
     width: clamp(num(s.width, 240), 140, 700),
     heading: String(s.heading || "").slice(0, 200),
     body: String(s.body || "").slice(0, 20000),
+    headingHtml: typeof s.headingHtml === "string" ? s.headingHtml : "",
+    bodyHtml: typeof s.bodyHtml === "string" ? s.bodyHtml : "",
     headingFmt: cleanFmt(s.headingFmt, HEADING_DEFAULT),
     bodyFmt: cleanFmt(s.bodyFmt, NOTES_DEFAULT),
     z: num(s.z, 1)
