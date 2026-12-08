@@ -273,7 +273,7 @@ function lighten(hex, amount) {
 }
 
 function topicName(topic) {
-  return topic.textEl.textContent.trim() || "Untitled topic";
+  return topic.textEl.innerText.trim() || "Untitled topic";
 }
 
 // pass a parent to branch off it, or null for a top-level topic.
@@ -296,7 +296,7 @@ function createTopic(parent, saved) {
   text.className = "topic-text";
   text.contentEditable = "true";
   text.dataset.placeholder = "Type a topic...";
-  if (saved && saved.text) text.textContent = saved.text;
+  if (saved && saved.text) text.innerText = saved.text;
   setupTextBox(text, topic.fmt, "topic", false);
   text.addEventListener("input", function () {
     if (text.textContent.trim() === "") text.innerHTML = "";

@@ -255,7 +255,7 @@ function buildLayout() {
     topics: topics.map(function (t) {
       return {
         id: t.id,
-        text: t.textEl.textContent,
+        text: t.textEl.innerText,
         color: t.color,
         parentId: t.parent ? t.parent.id : null,
         left: t.el.offsetLeft,

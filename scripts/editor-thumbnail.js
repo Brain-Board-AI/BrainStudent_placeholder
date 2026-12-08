@@ -211,7 +211,7 @@ async function buildThumbnail() {
     roundRectPath(ctx, x, y, w, h, 14);
     ctx.fill();
 
-    const label = topic.textEl.textContent.trim();
+    const label = topic.textEl.innerText.trim();
     if (label) {
       const f = topic.fmt;
       ctx.fillStyle = textColorFor(topic.color);

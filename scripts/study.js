@@ -157,7 +157,7 @@
     if (hideNamesBox.checked) {
       for (const topic of topics) {
         if (focusedIds && !focusedIds.has("topic:" + topic.id)) continue;
-        if (topic.parent && topic.textEl.textContent.trim() !== "") items.push(topic.textEl);
+        if (topic.parent && topic.textEl.innerText.trim() !== "") items.push(topic.textEl);
       }
     }
     for (const el of items) {

@@ -637,6 +637,8 @@ body.study-mode .progress-map-panel { display: none !important; }
   cursor: text;
   user-select: text;
   -webkit-user-select: text;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .topic-text:empty::before {
   content: attr(data-placeholder);
