@@ -37,7 +37,6 @@ body.study-mode .add-child-btn,
 body.study-mode .resize-handle,
 body.study-mode .replace-btn,
 body.study-mode .controls,
-body.study-mode .color-row,
 body.study-mode .link-select,
 body.study-mode .note-grip { display: none !important; }
 

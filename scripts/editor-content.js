@@ -321,13 +321,11 @@ function applyTheme(colours) {
   for (const t of topics) {
     t.color = colourOf(t, 0);
     applyTopicColor(t);
-    const p = t.el.querySelector("input[type='color']");
-    if (p) p.value = t.color;
   }
   scheduleSave();
 }
 
-function openColourPopover(topic, picker) {
+function openColourPopover(topic) {
   const wasOpen = colourPopover && colourPopover.dataset.topicId === String(topic.id);
   closeColourPopover();
   if (wasOpen) return;
@@ -339,7 +337,25 @@ function openColourPopover(topic, picker) {
 
   const title1 = document.createElement("div");
   title1.className = "colour-popover-title";
-  title1.textContent = "This topic";
+  title1.textContent = "Topic shape";
+
+  const shapeSelect = document.createElement("select");
+  shapeSelect.title = "Topic shape";
+  shapeSelect.setAttribute("aria-label", "Topic shape");
+  for (const shape of TOPIC_SHAPES) {
+    shapeSelect.add(new Option(shape.charAt(0).toUpperCase() + shape.slice(1), shape));
+  }
+  shapeSelect.value = topic.shape;
+  shapeSelect.addEventListener("change", function () {
+    pushHistory();
+    topic.shape = shapeSelect.value;
+    applyTopicShape(topic);
+    scheduleSave();
+  });
+
+  const title2 = document.createElement("div");
+  title2.className = "colour-popover-title";
+  title2.textContent = "Topic colour";
 
   const paletteSelect = document.createElement("select");
   paletteSelect.title = "Colour palette";
@@ -359,7 +375,6 @@ function openColourPopover(topic, picker) {
       b.addEventListener("click", function () {
         pushHistory();
         topic.color = c;
-        picker.value = c;
         applyTopicColor(topic);
         scheduleSave();
       });
@@ -372,9 +387,9 @@ function openColourPopover(topic, picker) {
   });
   fillSwatches();
 
-  const title2 = document.createElement("div");
-  title2.className = "colour-popover-title";
-  title2.textContent = "Recolour whole map";
+  const title3 = document.createElement("div");
+  title3.className = "colour-popover-title";
+  title3.textContent = "Recolour whole map";
 
   const themes = document.createElement("div");
   themes.className = "mm-themes";
@@ -395,7 +410,7 @@ function openColourPopover(topic, picker) {
     themes.appendChild(b);
   }
 
-  pop.append(title1, paletteSelect, swatches, title2, themes);
+  pop.append(title1, shapeSelect, title2, paletteSelect, swatches, title3, themes);
   pop.style.left = topic.el.offsetLeft + "px";
   pop.style.top = topic.el.offsetTop + topic.el.offsetHeight + 8 + "px";
   world.appendChild(pop);
@@ -435,42 +450,20 @@ function createTopic(parent, saved) {
     scheduleSave();
   });
 
-  const row = document.createElement("label");
-  row.className = "color-row";
-  row.append("Colour");
-  const picker = document.createElement("input");
-  picker.type = "color";
-  picker.value = topic.color;
-  picker.addEventListener("input", function () {
-    topic.color = picker.value;
-    applyTopicColor(topic);
-    scheduleSave();
-  });
-  row.appendChild(picker);
-
-  // CHANGED: shape dropdown + one Colours button (mind maps only, by CSS)
+  // Mind-map styling controls are grouped in one topic dropdown.
   const mmTools = document.createElement("div");
   mmTools.className = "mm-tools";
-
-  const shapeSelect = document.createElement("select");
-  shapeSelect.title = "Topic shape";
-  for (const s of TOPIC_SHAPES) shapeSelect.add(new Option(s.charAt(0).toUpperCase() + s.slice(1), s));
-  shapeSelect.value = topic.shape;
-  shapeSelect.addEventListener("change", function () {
-    pushHistory();
-    topic.shape = shapeSelect.value;
-    applyTopicShape(topic);
-    scheduleSave();
-  });
 
   const colourBtn = document.createElement("button");
   colourBtn.type = "button";
   colourBtn.className = "mm-colour-btn";
-  colourBtn.textContent = "Colours ▾";
-  colourBtn.title = "Palettes and themes";
+  colourBtn.textContent = "Style box ▾";
+  colourBtn.title = "Change topic shape and colour";
+  colourBtn.setAttribute("aria-haspopup", "true");
+  colourBtn.setAttribute("aria-label", "Style box");
   colourBtn.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
-  colourBtn.addEventListener("click", function () { openColourPopover(topic, picker); });
-  mmTools.append(shapeSelect, colourBtn);
+  colourBtn.addEventListener("click", function () { openColourPopover(topic); });
+  mmTools.appendChild(colourBtn);
 
   const parentSelect = document.createElement("select");
   parentSelect.className = "link-select";
@@ -493,7 +486,7 @@ function createTopic(parent, saved) {
     focusTopic(topic);
   });
 
-  el.append(text, row, mmTools, parentSelect, handle, focusBtn,
+  el.append(text, mmTools, parentSelect, handle, focusBtn,
     makeDeleteButton(function () { deleteTopic(topic); }));
   makeAddMenuButton(el, { kind: "topic", id: topic.id });
 
