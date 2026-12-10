@@ -727,6 +727,8 @@ function syncNotesSizeControl(card) {
   const max = isSide ? 70 : 600;
   const slider = card.notesSizeSlider;
 
+  card.notesEl.style.minHeight = "";
+  card.notesEl.style.overflowY = "";
   if (card.notesSize[dimension] == null) {
     card.notesContainerEl.style.flex = "";
     card.notesContainerEl.style.height = "";
@@ -750,7 +752,9 @@ function syncNotesSizeControl(card) {
     } else {
       card.notesContainerEl.style.flex = "0 0 auto";
       card.notesContainerEl.style.height = value + "px";
-      card.notesContainerEl.style.overflowY = "auto";
+      card.notesContainerEl.style.overflowY = "visible";
+      card.notesEl.style.minHeight = "0";
+      card.notesEl.style.overflowY = "auto";
     }
   }
 }
