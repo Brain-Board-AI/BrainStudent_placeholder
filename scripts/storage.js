@@ -2,7 +2,7 @@
 // Everything lives in the browser's built-in IndexedDB database.
 const BoardStore = (function () {
   const DB_NAME = "study-board-v2";
-  const DB_VERSION = 2;
+  const DB_VERSION = 3;
   let db = null;
 
   function open() {
@@ -23,6 +23,9 @@ const BoardStore = (function () {
         }
         if (!d.objectStoreNames.contains("quizProgress")) {
           d.createObjectStore("quizProgress", { keyPath: "projectId" });
+        }
+        if (!d.objectStoreNames.contains("topicAssets")) {
+          d.createObjectStore("topicAssets"); // image/file blobs, keyed by "projectId:topicId:assetId"
         }
       };
       req.onsuccess = function () { db = req.result; resolve(db); };
@@ -56,6 +59,15 @@ const BoardStore = (function () {
 
   function imageRange(id) {
     return IDBKeyRange.bound(id + ":", id + ":\uffff");
+  }
+
+  function topicAssetRange(id) {
+    return IDBKeyRange.bound(id + ":", id + ":\uffff");
+  }
+
+  function singleTopicAssetRange(id, topicId) {
+    const prefix = id + ":" + topicId + ":";
+    return IDBKeyRange.bound(prefix, prefix + "\uffff");
   }
 
   // marks a project as just edited and records its size
@@ -116,17 +128,25 @@ const BoardStore = (function () {
   }
 
   function deleteProject(id) {
-    return run(["projects", "layouts", "images", "quizProgress"], "readwrite", function (tx) {
+    return run(["projects", "layouts", "images", "quizProgress", "topicAssets"], "readwrite", function (tx) {
       tx.objectStore("projects").delete(id);
       tx.objectStore("layouts").delete(id);
       tx.objectStore("images").delete(imageRange(id));
       tx.objectStore("quizProgress").delete(id);
+      tx.objectStore("topicAssets").delete(imageRange(id));
     });
   }
 
-  function saveLayout(id, layout, bytes) {
-    return run(["projects", "layouts"], "readwrite", function (tx) {
+  function saveLayout(id, layout, bytes, topicAssets) {
+    return run(["projects", "layouts", "topicAssets"], "readwrite", function (tx) {
       tx.objectStore("layouts").put(layout, id);
+      if (Array.isArray(topicAssets)) {
+        const assets = tx.objectStore("topicAssets");
+        assets.delete(topicAssetRange(id));
+        for (const asset of topicAssets) {
+          assets.put(asset.blob, id + ":" + asset.topicId + ":" + asset.assetId);
+        }
+      }
       touch(tx.objectStore("projects"), id, bytes);
     });
   }
@@ -203,13 +223,60 @@ const BoardStore = (function () {
     });
   }
 
+  function getTopicAssets(id) {
+    return run("topicAssets", "readonly", function (tx, done) {
+      const assets = [];
+      tx.objectStore("topicAssets").openCursor(topicAssetRange(id)).onsuccess = function (e) {
+        const cursor = e.target.result;
+        if (cursor) {
+          const parts = cursor.key.slice(id.length + 1).split(":");
+          if (parts.length >= 2) {
+            assets.push({
+              topicId: parts.shift(),
+              assetId: parts.join(":"),
+              blob: cursor.value
+            });
+          }
+          cursor.continue();
+        } else {
+          done(assets);
+        }
+      };
+    });
+  }
+
+  function setTopicAsset(id, topicId, assetId, blob) {
+    return run("topicAssets", "readwrite", function (tx) {
+      tx.objectStore("topicAssets").put(blob, id + ":" + topicId + ":" + assetId);
+    });
+  }
+
+  function deleteTopicAsset(id, topicId, assetId) {
+    return run("topicAssets", "readwrite", function (tx) {
+      tx.objectStore("topicAssets").delete(id + ":" + topicId + ":" + assetId);
+    });
+  }
+
+  function deleteTopicAssets(id, topicId) {
+    return run("topicAssets", "readwrite", function (tx) {
+      tx.objectStore("topicAssets").delete(singleTopicAssetRange(id, topicId));
+    });
+  }
+
   // replaces a project's layout and all of its images in one go
-  function replaceContents(id, layout, images, bytes) {
-    return run(["projects", "layouts", "images"], "readwrite", function (tx) {
+  function replaceContents(id, layout, images, bytes, topicAssets) {
+    return run(["projects", "layouts", "images", "topicAssets"], "readwrite", function (tx) {
       const imageStore = tx.objectStore("images");
       imageStore.delete(imageRange(id));
       for (const cardId in images) {
         imageStore.put(images[cardId], id + ":" + cardId);
+      }
+      if (Array.isArray(topicAssets)) {
+        const assetStore = tx.objectStore("topicAssets");
+        assetStore.delete(topicAssetRange(id));
+        for (const asset of topicAssets) {
+          assetStore.put(asset.blob, id + ":" + asset.topicId + ":" + asset.assetId);
+        }
       }
       tx.objectStore("layouts").put(layout, id);
       touch(tx.objectStore("projects"), id, bytes);
@@ -232,6 +299,10 @@ const BoardStore = (function () {
     getImages: getImages,
     setImage: setImage,
     deleteImage: deleteImage,
+    getTopicAssets: getTopicAssets,
+    setTopicAsset: setTopicAsset,
+    deleteTopicAsset: deleteTopicAsset,
+    deleteTopicAssets: deleteTopicAssets,
     replaceContents: replaceContents
   };
 })();

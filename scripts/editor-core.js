@@ -91,13 +91,18 @@ const sizeWatcher = new ResizeObserver(function () { updateLines(); });
 function historySnapshot() {
   const images = {};
   for (const card of cards) images[card.id] = card.dataUrl;
-  return { layout: buildLayout(), images: images };
+  return {
+    layout: buildLayout(),
+    images: images,
+    topicAssets: typeof getTopicAssetRecords === "function" ? getTopicAssetRecords() : []
+  };
 }
 
 function cloneSnapshot(snapshot) {
   return {
     layout: JSON.parse(JSON.stringify(snapshot.layout)),
-    images: Object.assign({}, snapshot.images)
+    images: Object.assign({}, snapshot.images),
+    topicAssets: (snapshot.topicAssets || []).slice()
   };
 }
 
@@ -120,7 +125,7 @@ async function undoBoard() {
   if (!undoStack.length || loading) return;
   redoStack.push(cloneSnapshot(historySnapshot()));
   const snapshot = undoStack.pop();
-  restoreBoard(snapshot.layout, snapshot.images);
+  restoreBoard(snapshot.layout, snapshot.images, snapshot.topicAssets);
   await persistAll();
   updateHistoryButtons();
 }
@@ -129,7 +134,7 @@ async function redoBoard() {
   if (!redoStack.length || loading) return;
   undoStack.push(cloneSnapshot(historySnapshot()));
   const snapshot = redoStack.pop();
-  restoreBoard(snapshot.layout, snapshot.images);
+  restoreBoard(snapshot.layout, snapshot.images, snapshot.topicAssets);
   await persistAll();
   updateHistoryButtons();
 }
@@ -200,7 +205,8 @@ function imagesBytes() {
 }
 
 function updateSizeLabel() {
-  const bytes = JSON.stringify(buildLayout()).length + imagesBytes();
+  const bytes = JSON.stringify(buildLayout()).length + imagesBytes() +
+    (typeof topicAssetsBytes === "function" ? topicAssetsBytes() : 0);
   sizeLabel.textContent = "Board size: " + formatBytes(bytes);
 }
 
@@ -216,7 +222,7 @@ async function saveLayout() {
   saveTimer = null;
   try {
     const layout = buildLayout();
-    const bytes = JSON.stringify(layout).length + imagesBytes();
+    const bytes = JSON.stringify(layout).length + imagesBytes() + topicAssetsBytes();
     await store.saveLayout(projectId, layout, bytes);
     setStatus("Saved ✓");
   } catch (err) {
@@ -230,7 +236,7 @@ async function saveLayout() {
 // everything about the board except the images (those are stored separately)
 function buildLayout() {
   return {
-    version: 2,
+    version: 3,
     view: { zoom: zoom, panX: panX, panY: panY },
     background: { style: backgroundStyle, color: backgroundColor },
     connections: connections.map(function (c) {
@@ -272,6 +278,7 @@ function buildLayout() {
         top: t.el.offsetTop,
         width: t.el.offsetWidth,
         fmt: copyFmt(t.fmt),
+        info: JSON.parse(JSON.stringify(t.info)),
         z: Number(t.el.style.zIndex) || 1
       };
     }),
@@ -329,8 +336,9 @@ async function persistAll() {
     for (const card of cards) {
       images[card.id] = card.dataUrl;
     }
-    const bytes = JSON.stringify(layout).length + imagesBytes();
-    await store.replaceContents(projectId, layout, images, bytes);
+    const topicAssets = getTopicAssetRecords();
+    const bytes = JSON.stringify(layout).length + imagesBytes() + topicAssetsBytes();
+    await store.replaceContents(projectId, layout, images, bytes, topicAssets);
     setStatus("Saved ✓");
   } catch (err) {
     console.error(err);

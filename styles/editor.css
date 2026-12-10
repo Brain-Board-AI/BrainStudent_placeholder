@@ -176,8 +176,17 @@ h1 { margin-top: 0; }
   text-align: center;
 }
 
+#editorWorkspace {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  min-width: 0;
+  margin-top: 12px;
+}
 #board {
   position: relative;
+  flex: 1 1 0;
+  min-width: 0;
   height: 650px;
   min-height: 300px;
   resize: vertical; /* drag the bottom-right corner to make the board taller */
@@ -187,7 +196,7 @@ h1 { margin-top: 0; }
   background-size: 24px 24px;
   border: 2px dashed #b8c0d4;
   border-radius: 12px;
-  margin-top: 12px;
+  margin-top: 0;
   cursor: grab;
   touch-action: none;
 }
@@ -807,6 +816,25 @@ body.study-mode .progress-map-panel { display: none !important; }
   opacity: 0.75;
   border-radius: 0 0 14px 0;
 }
+.topic-info-btn {
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid rgba(30, 41, 59, .25);
+  border-radius: 50%;
+  background: #fff;
+  color: #4f5fd1;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 20px;
+  cursor: pointer;
+  z-index: 3;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .2);
+}
+.topic-info-btn:hover { background: #eef0ff; }
 
 .delete-btn {
   position: absolute;

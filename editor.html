@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="styles/editor.css">
   <link rel="stylesheet" href="styles/notes.css">
   <link rel="stylesheet" href="styles/study.css">
+  <link rel="stylesheet" href="styles/topic-info.css">
 </head>
 <body>
   <div id="editorApp">
@@ -104,6 +105,10 @@
           <p>Click inside a topic, heading or notes box to change its font, size, bold and italics.</p>
         </article>
         <article class="how-to-tip">
+          <h3>Topic information</h3>
+          <p>Choose the i button on a topic to add detailed notes, images, files, links, checklists, equations and tables without cluttering the board.</p>
+        </article>
+        <article class="how-to-tip">
           <h3>Images</h3>
           <p>Hover an image to swap it with Replace.</p>
         </article>
@@ -129,27 +134,40 @@
         </article>
       </div>
     </section>
-    <div id="board">
-      <div id="imageLinkHint" class="image-link-hint" role="status" aria-live="polite" hidden></div>
-      <section id="progressMapPanel" class="progress-map-panel" aria-label="Quiz progress map" hidden>
-        <div class="progress-map-heading">
-          <strong>What’s stuck</strong>
-          <button id="studyWeakestBranchBtn" type="button" disabled>Study my weakest branch</button>
+    <div id="editorWorkspace">
+      <div id="board">
+        <div id="imageLinkHint" class="image-link-hint" role="status" aria-live="polite" hidden></div>
+        <section id="progressMapPanel" class="progress-map-panel" aria-label="Quiz progress map" hidden>
+          <div class="progress-map-heading">
+            <strong>What’s stuck</strong>
+            <button id="studyWeakestBranchBtn" type="button" disabled>Study my weakest branch</button>
+          </div>
+          <ul class="progress-map-legend" aria-label="Progress colours">
+            <li><span class="progress-dot not-tested"></span>Not tested</li>
+            <li><span class="progress-dot needs-review"></span>2 misses in a row</li>
+            <li><span class="progress-dot learning"></span>One miss, learning or due</li>
+            <li><span class="progress-dot strong"></span>First-try correct or 3 in a row</li>
+          </ul>
+          <p id="progressMapStatus" role="status" aria-live="polite">Loading quiz progress…</p>
+        </section>
+        <div id="world">
+          <svg id="lines"></svg>
         </div>
-        <ul class="progress-map-legend" aria-label="Progress colours">
-          <li><span class="progress-dot not-tested"></span>Not tested</li>
-          <li><span class="progress-dot needs-review"></span>2 misses in a row</li>
-          <li><span class="progress-dot learning"></span>One miss, learning or due</li>
-          <li><span class="progress-dot strong"></span>First-try correct or 3 in a row</li>
-        </ul>
-        <p id="progressMapStatus" role="status" aria-live="polite">Loading quiz progress…</p>
-      </section>
-      <div id="world">
-        <svg id="lines"></svg>
+        <svg id="lassoOverlay" class="lasso-overlay" aria-hidden="true" hidden>
+          <polyline id="lassoTrail"></polyline>
+        </svg>
       </div>
-      <svg id="lassoOverlay" class="lasso-overlay" aria-hidden="true" hidden>
-        <polyline id="lassoTrail"></polyline>
-      </svg>
+      <aside id="topicInfoPanel" class="topic-info-panel" aria-label="Topic information" hidden>
+        <div class="topic-info-header">
+          <div>
+            <div class="topic-info-eyebrow">TOPIC INFORMATION</div>
+            <h2 id="topicInfoTitle"></h2>
+          </div>
+          <button id="topicInfoClose" type="button" class="topic-info-close" aria-label="Close topic information">×</button>
+        </div>
+        <div id="topicInfoTabs" class="topic-info-tabs" role="tablist" aria-label="Topic information sections"></div>
+        <div id="topicInfoContent" class="topic-info-content"></div>
+      </aside>
     </div>
   </div>
 
@@ -165,6 +183,7 @@
   <script src="scripts/editor-format.js"></script>
   <script src="scripts/editor-data.js"></script>
   <script src="scripts/editor-content.js"></script>
+  <script src="scripts/editor-topic-info.js"></script>
   <script src="scripts/editor-board.js"></script>
   <script src="scripts/editor-templates.js"></script>
   <script src="scripts/editor-init.js"></script>

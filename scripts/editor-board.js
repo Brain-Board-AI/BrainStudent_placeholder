@@ -835,20 +835,26 @@ function makeResizable(card, handle, minWidth, maxWidth, onResize, onStart) {
 
 // ---------- save to a file, open a file, new board ----------
 
-document.getElementById("saveFileBtn").addEventListener("click", function () {
-  const data = buildLayout();
-  data.images = {};
-  for (const card of cards) {
-    data.images[card.id] = card.dataUrl;
+document.getElementById("saveFileBtn").addEventListener("click", async function () {
+  try {
+    const data = buildLayout();
+    data.images = {};
+    for (const card of cards) {
+      data.images[card.id] = card.dataUrl;
+    }
+    data.topicAssets = await exportTopicAssets();
+    const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = fileSafe(projectNameInput.value) + "-" + new Date().toISOString().slice(0, 10) + ".json";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () { URL.revokeObjectURL(link.href); }, 1000);
+  } catch (err) {
+    console.error(err);
+    setStatus("Couldn't create a project file. Check available storage and try again.");
   }
-  const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = fileSafe(projectNameInput.value) + "-" + new Date().toISOString().slice(0, 10) + ".json";
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(function () { URL.revokeObjectURL(link.href); }, 1000);
 });
 
 document.getElementById("openFileBtn").addEventListener("click", function () {
@@ -875,7 +881,15 @@ openInput.addEventListener("change", async function () {
 
   if (!confirm("Open this file? It will replace the board in this project.")) return;
 
-  restoreBoard(data, data.images);
+  let topicAssets = [];
+  try {
+    topicAssets = await importTopicAssets(data.topicAssets || []);
+  } catch (err) {
+    console.error(err);
+    alert("This project contains an attachment that couldn't be restored.");
+    return;
+  }
+  restoreBoard(data, data.images, topicAssets);
   await persistAll();
 });
 
@@ -885,6 +899,7 @@ document.getElementById("newBoardBtn").addEventListener("click", async function 
   hideConnectionToolbar();
   loading = true;
   clearBoard();
+  clearTopicAssets();
   zoom = 1;
   panX = 0;
   panY = 0;

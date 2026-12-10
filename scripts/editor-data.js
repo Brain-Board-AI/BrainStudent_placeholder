@@ -7,6 +7,129 @@ function clamp(value, low, high) {
   return Math.min(high, Math.max(low, value));
 }
 
+function cleanTopicInfoStyle(value) {
+  const declarations = [];
+  for (const part of String(value || "").split(";")) {
+    const separator = part.indexOf(":");
+    if (separator < 0) continue;
+    const property = part.slice(0, separator).trim().toLowerCase();
+    const styleValue = part.slice(separator + 1).trim();
+    if ((property === "color" || property === "background-color") &&
+        /^(#[0-9a-f]{3,8}|rgba?\([\d., %]+\)|[a-z]+)$/i.test(styleValue)) {
+      declarations.push(property + ": " + styleValue);
+    } else if (property === "text-align" && /^(left|right|center|justify)$/i.test(styleValue)) {
+      declarations.push(property + ": " + styleValue);
+    }
+  }
+  return declarations.join("; ");
+}
+
+function cleanTopicInfoHtml(value) {
+  const template = document.createElement("template");
+  template.innerHTML = String(value || "").slice(0, 200000);
+  const allowed = new Set(["A", "B", "BLOCKQUOTE", "BR", "DIV", "EM", "FONT", "H2", "H3", "I", "LI", "OL", "P", "SPAN", "STRONG", "U", "UL"]);
+  const walker = document.createTreeWalker(template.content, NodeFilter.SHOW_ELEMENT);
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  for (const node of nodes) {
+    if (!allowed.has(node.tagName)) {
+      node.replaceWith(...node.childNodes);
+      continue;
+    }
+    for (const attr of Array.from(node.attributes)) {
+      if (node.tagName === "FONT" && attr.name === "color" &&
+          /^(#[0-9a-f]{3,8}|rgba?\([\d., %]+\)|[a-z]+)$/i.test(attr.value.trim())) {
+        node.style.color = attr.value.trim();
+        node.removeAttribute(attr.name);
+        continue;
+      }
+      if (attr.name === "style") {
+        const style = cleanTopicInfoStyle(attr.value);
+        if (style) {
+          node.setAttribute("style", style);
+          continue;
+        }
+      }
+      if (node.tagName === "A" && attr.name === "href") {
+        try {
+          const url = new URL(attr.value);
+          if (url.protocol === "https:" || url.protocol === "http:" || url.protocol === "mailto:") continue;
+        } catch (err) {}
+      }
+      node.removeAttribute(attr.name);
+    }
+    if (node.tagName === "A" && node.hasAttribute("href")) {
+      node.setAttribute("target", "_blank");
+      node.setAttribute("rel", "noopener noreferrer");
+    }
+  }
+  return template.innerHTML;
+}
+
+function cleanTopicInfo(s) {
+  s = s && typeof s === "object" ? s : {};
+  const cleanAssets = function (items) {
+    return Array.isArray(items) ? items.slice(0, 200).filter(function (item) {
+      return item && /^[a-zA-Z0-9_-]{1,128}$/.test(String(item.id || ""));
+    }).map(function (item) {
+      return {
+        id: String(item.id),
+        name: String(item.name || "Untitled file").slice(0, 255),
+        type: String(item.type || "application/octet-stream").slice(0, 128),
+        size: clamp(num(item.size, 0), 0, Number.MAX_SAFE_INTEGER),
+        caption: String(item.caption || "").slice(0, 1000)
+      };
+    }) : [];
+  };
+  const links = Array.isArray(s.links) ? s.links.slice(0, 200).filter(function (link) {
+    if (!link || typeof link.url !== "string") return false;
+    try {
+      const url = new URL(link.url);
+      return url.protocol === "https:" || url.protocol === "http:";
+    } catch (err) { return false; }
+  }).map(function (link, index) {
+    return {
+      id: /^[a-zA-Z0-9_-]{1,128}$/.test(String(link.id || "")) ? String(link.id) : "link-" + index,
+      url: link.url.slice(0, 2048),
+      title: String(link.title || "").slice(0, 255)
+    };
+  }) : [];
+  const checklist = Array.isArray(s.checklist) ? s.checklist.slice(0, 500).map(function (item, index) {
+    return {
+      id: item && /^[a-zA-Z0-9_-]{1,128}$/.test(String(item.id || "")) ? String(item.id) : "task-" + index,
+      text: String(item && item.text || "").slice(0, 1000),
+      checked: !!(item && item.checked)
+    };
+  }) : [];
+  const equations = Array.isArray(s.equations) ? s.equations.slice(0, 100).map(function (item, index) {
+    return {
+      id: item && /^[a-zA-Z0-9_-]{1,128}$/.test(String(item.id || "")) ? String(item.id) : "equation-" + index,
+      source: String(item && item.source || "").slice(0, 2000)
+    };
+  }) : [];
+  const tables = Array.isArray(s.tables) ? s.tables.slice(0, 50).map(function (table, index) {
+    const rows = Array.isArray(table && table.rows) ? table.rows.slice(0, 40) : [];
+    return {
+      id: table && /^[a-zA-Z0-9_-]{1,128}$/.test(String(table.id || "")) ? String(table.id) : "table-" + index,
+      title: String(table && table.title || "").slice(0, 255),
+      rows: rows.map(function (row) {
+        return (Array.isArray(row) ? row.slice(0, 12) : []).map(function (cell) {
+          return String(cell == null ? "" : cell).slice(0, 2000);
+        });
+      })
+    };
+  }) : [];
+  return {
+    notesHtml: cleanTopicInfoHtml(s.notesHtml),
+    images: cleanAssets(s.images),
+    files: cleanAssets(s.files),
+    links: links,
+    checklist: checklist,
+    equations: equations,
+    tables: tables
+  };
+}
+
 function cleanTopic(s) {
   return {
     id: num(s.id, 0),
@@ -18,6 +141,7 @@ function cleanTopic(s) {
     left: num(s.left, 0),
     top: num(s.top, 0),
     width: clamp(num(s.width, 200), 120, 600),
+    info: cleanTopicInfo(s.info),
     // older saves stored the text size as "fontSize", so that still works
     fmt: cleanFmt(Object.assign({ size: s.fontSize }, s.fmt), TOPIC_DEFAULT),
     z: num(s.z, 1)
@@ -75,6 +199,7 @@ function cleanTextNote(s) {
 }
 
 function clearBoard() {
+  if (typeof closeTopicInfo === "function") closeTopicInfo();
   pendingBoardLinks.length = 0;
   updatePendingLinkHint();
   for (const t of topics) {
@@ -106,7 +231,7 @@ function clearBoard() {
 }
 
 // rebuilds a board from saved layout data plus a lookup of images by card id
-function restoreBoard(data, images) {
+function restoreBoard(data, images, topicAssets) {
   loading = true;
   try {
     clearBoard();
@@ -133,6 +258,7 @@ function restoreBoard(data, images) {
       maxTopicId = Math.max(maxTopicId, saved.id);
       maxLayer = Math.max(maxLayer, saved.z);
     }
+    if (typeof restoreTopicAssets === "function") restoreTopicAssets(topicAssets || []);
     for (const topic of topics) {
       const parent = topicsById[topic.savedParentId];
       topic.parent = parent && parent !== topic ? parent : null;

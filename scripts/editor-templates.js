@@ -17,7 +17,7 @@ async function loadStarterTemplate(kind) {
       console.warn("templates/" + kind + ".json isn't a Study Board file, so it was skipped.");
       return false;
     }
-    restoreBoard(data, data.images);
+    restoreBoard(data, data.images, data.topicAssets || []);
     const filled = topics.length + cards.length + textNotes.length > 0;
     if (filled) fitAll(); // show the whole template, whatever size screen it was made on
     return filled;

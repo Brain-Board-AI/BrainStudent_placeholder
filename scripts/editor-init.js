@@ -76,7 +76,8 @@ async function init() {
       const layout = await store.getLayout(projectId);
       if (layout && Array.isArray(layout.topics) && Array.isArray(layout.cards)) {
         const images = await store.getImages(projectId);
-        restoreBoard(layout, images);
+        const topicAssets = await store.getTopicAssets(projectId);
+        restoreBoard(layout, images, topicAssets);
         hasSavedLayout = true;
         setStatus("Loaded ✓");
       } else {

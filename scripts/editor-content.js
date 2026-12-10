@@ -428,7 +428,8 @@ function createTopic(parent, saved) {
       : palette[rootCount++ % palette.length],
     shape: saved && TOPIC_SHAPES.indexOf(saved.shape) >= 0 ? saved.shape : "rounded",
     parent: saved ? null : (parent || null),
-    fmt: saved ? saved.fmt : copyFmt(TOPIC_DEFAULT)
+    fmt: saved ? saved.fmt : copyFmt(TOPIC_DEFAULT),
+    info: saved ? saved.info : cleanTopicInfo({})
   };
 
   const el = document.createElement("div");
@@ -447,6 +448,7 @@ function createTopic(parent, saved) {
     if (text.textContent.trim() === "") text.innerHTML = "";
     refreshDropdowns();
     updateLines();
+    if (typeof refreshTopicInfoTitle === "function") refreshTopicInfoTitle(topic);
     scheduleSave();
   });
 
@@ -486,7 +488,19 @@ function createTopic(parent, saved) {
     focusTopic(topic);
   });
 
-  el.append(text, mmTools, parentSelect, handle, focusBtn,
+  const infoBtn = document.createElement("button");
+  infoBtn.type = "button";
+  infoBtn.className = "topic-info-btn";
+  infoBtn.textContent = "i";
+  infoBtn.title = "Open topic information";
+  infoBtn.setAttribute("aria-label", "Open topic information");
+  infoBtn.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+  infoBtn.addEventListener("click", function (e) {
+    e.stopPropagation();
+    openTopicInfo(topic);
+  });
+
+  el.append(text, mmTools, parentSelect, handle, focusBtn, infoBtn,
     makeDeleteButton(function () { deleteTopic(topic); }));
   makeAddMenuButton(el, { kind: "topic", id: topic.id });
 
@@ -558,6 +572,8 @@ function applyTopicColor(topic) {
 
 function deleteTopic(topic) {
   pushHistory();
+  if (typeof removeTopicInfoAssets === "function") removeTopicInfoAssets(topic.id);
+  if (typeof closeTopicInfo === "function") closeTopicInfo(topic.id);
   for (let i = connections.length - 1; i >= 0; i--) {
     if ((connections[i].from.kind === "topic" && connections[i].from.id === topic.id) ||
         (connections[i].to.kind === "topic" && connections[i].to.id === topic.id)) connections.splice(i, 1);
