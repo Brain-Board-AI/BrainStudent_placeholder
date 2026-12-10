@@ -13,6 +13,7 @@ function cleanTopic(s) {
     text: String(s.text || ""),
     html: typeof s.html === "string" ? s.html : "",
     color: /^#[0-9a-f]{6}$/i.test(s.color) ? s.color : "#4f5fd1",
+    shape: ["rounded", "pill", "rectangle", "ellipse"].indexOf(s.shape) >= 0 ? s.shape : "rounded", // NEW
     parentId: s.parentId == null ? null : num(s.parentId, null),
     left: num(s.left, 0),
     top: num(s.top, 0),

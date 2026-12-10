@@ -843,3 +843,16 @@ body.study-mode .progress-map-panel { display: none !important; }
   z-index: 2;
 }
 .delete-btn:hover { background: #b33232; }
+
+.mm-tools { display: none; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 6px; }
+body[data-kind='mindmap'] .mm-tools { display: flex; }
+.mm-tools select { font-size: 12px; }
+.mm-swatches { display: flex; flex-wrap: wrap; gap: 4px; }
+.mm-swatch { width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #64748b; cursor: pointer; }
+
+body[data-kind='mindmap'] .topic.shape-rounded { border-radius: 16px; }
+body[data-kind='mindmap'] .topic.shape-pill { border-radius: 999px; }
+body[data-kind='mindmap'] .topic.shape-rectangle { border-radius: 0; }
+body[data-kind='mindmap'] .topic.shape-ellipse { border-radius: 50%; }
+body[data-kind='mindmap'] .topic.shape-pill .topic-text { padding-left: 16px; padding-right: 16px; }
+body[data-kind='mindmap'] .topic.shape-ellipse .topic-text { padding: 14px 26px; }

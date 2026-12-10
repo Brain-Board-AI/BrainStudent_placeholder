@@ -276,6 +276,20 @@ function topicName(topic) {
   return topic.textEl.innerText.trim() || "Untitled topic";
 }
 
+const TOPIC_SHAPES = ["rounded", "pill", "rectangle", "ellipse"];
+const COLOUR_PALETTES = {
+  Bold: ["#4f5fd1", "#e0556b", "#2fa37a", "#e8a33d", "#8a5fd1", "#2f9fd1"],
+  Pastel: ["#a5b4fc", "#fda4af", "#86efac", "#fde68a", "#d8b4fe", "#7dd3fc"],
+  Earth: ["#8c6a4f", "#c08a4a", "#6b8f5e", "#b5533c", "#7a8b99", "#d9c7a0"],
+  Ocean: ["#0b3c5d", "#1d6fa5", "#2a9d8f", "#6cc3d5", "#9ad1d4", "#e0f2f1"]
+};
+let currentPaletteName = "Bold";
+
+function applyTopicShape(topic) {
+  for (const s of TOPIC_SHAPES) topic.el.classList.remove("shape-" + s);
+  topic.el.classList.add("shape-" + topic.shape);
+}
+
 // pass a parent to branch off it, or null for a top-level topic.
 // "saved" is only used when rebuilding a saved board.
 function createTopic(parent, saved) {
@@ -285,6 +299,7 @@ function createTopic(parent, saved) {
     color: saved ? saved.color
       : parent ? lighten(parent.color, 0.3)
       : palette[rootCount++ % palette.length],
+    shape: saved && TOPIC_SHAPES.indexOf(saved.shape) >= 0 ? saved.shape : "rounded", // NEW
     parent: saved ? null : (parent || null),
     fmt: saved ? saved.fmt : copyFmt(TOPIC_DEFAULT)
   };
@@ -321,6 +336,54 @@ function createTopic(parent, saved) {
   });
   row.appendChild(picker);
 
+  // NEW: shape + palette tools (shown on mind maps only, by CSS)
+  const mmTools = document.createElement("div");
+  mmTools.className = "mm-tools";
+
+  const shapeSelect = document.createElement("select");
+  shapeSelect.title = "Topic shape";
+  for (const s of TOPIC_SHAPES) shapeSelect.add(new Option(s.charAt(0).toUpperCase() + s.slice(1), s));
+  shapeSelect.value = topic.shape;
+  shapeSelect.addEventListener("change", function () {
+    pushHistory();
+    topic.shape = shapeSelect.value;
+    applyTopicShape(topic);
+    scheduleSave();
+  });
+
+  const paletteSelect = document.createElement("select");
+  paletteSelect.title = "Colour palette";
+  for (const name in COLOUR_PALETTES) paletteSelect.add(new Option(name, name));
+  paletteSelect.value = currentPaletteName;
+
+  const swatches = document.createElement("div");
+  swatches.className = "mm-swatches";
+  function fillSwatches() {
+    swatches.innerHTML = "";
+    for (const c of COLOUR_PALETTES[currentPaletteName]) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "mm-swatch";
+      b.style.background = c;
+      b.title = c;
+      b.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+      b.addEventListener("click", function () {
+        pushHistory();
+        topic.color = c;
+        picker.value = c;
+        applyTopicColor(topic);
+        scheduleSave();
+      });
+      swatches.appendChild(b);
+    }
+  }
+  paletteSelect.addEventListener("change", function () {
+    currentPaletteName = paletteSelect.value;
+    fillSwatches();
+  });
+  fillSwatches();
+  mmTools.append(shapeSelect, paletteSelect, swatches);
+
   const parentSelect = document.createElement("select");
   parentSelect.className = "link-select";
   parentSelect.addEventListener("change", function () {
@@ -342,7 +405,7 @@ function createTopic(parent, saved) {
     focusTopic(topic);
   });
 
-  el.append(text, row, parentSelect, handle, focusBtn,
+  el.append(text, row, mmTools, parentSelect, handle, focusBtn, // NEW: mmTools added
     makeDeleteButton(function () { deleteTopic(topic); }));
   makeAddMenuButton(el, { kind: "topic", id: topic.id });
 
@@ -395,6 +458,7 @@ function createTopic(parent, saved) {
 
   sizeWatcher.observe(el);
   applyTopicColor(topic);
+  applyTopicShape(topic); // NEW
 
   if (!saved) {
     refreshDropdowns();

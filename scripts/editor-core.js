@@ -266,6 +266,7 @@ function buildLayout() {
         text: t.textEl.innerText,
         html: t.textEl.innerHTML,
         color: t.color,
+        shape: t.shape,
         parentId: t.parent ? t.parent.id : null,
         left: t.el.offsetLeft,
         top: t.el.offsetTop,
