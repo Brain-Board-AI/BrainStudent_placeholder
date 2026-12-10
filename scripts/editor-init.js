@@ -33,6 +33,7 @@ async function init() {
   syncToolbar();
   let needsThumb = false;
   let hasSavedLayout = false;
+  let startedFromTemplate = false;
 
   try {
     await BoardStore.open();
@@ -80,6 +81,12 @@ async function init() {
         setStatus("Loaded ✓");
       } else {
         setStatus("New project");
+        // a brand-new project starts from the template for its type, if there is one
+        if (await loadStarterTemplate(project.kind)) {
+          startedFromTemplate = true;
+          hasSavedLayout = true; // so an empty-topic template doesn't get a stray topic added
+          setStatus("Started from a template");
+        }
       }
       canSave = true; // only switched on once loading worked, so a failed load can't overwrite saved work
     } catch (err) {
@@ -90,6 +97,7 @@ async function init() {
     setStatus("Autosave isn't available here. Use Save project to keep a copy.");
   }
 
+  if (startedFromTemplate) await persistAll(); // saves the template as this project's own board
   if (topics.length === 0 && !hasSavedLayout) createTopic(null, null);
   updateSizeLabel();
   if (needsThumb) updateThumbnail(false);
