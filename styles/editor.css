@@ -335,6 +335,20 @@ body.study-mode .progress-map-panel { display: none !important; }
 .connection-line line { pointer-events: stroke; cursor: pointer; }
 .connection-line .connection-hit { stroke: transparent; stroke-width: 14; pointer-events: stroke; }
 .connection-line:hover .connection-visible { stroke-width: 6; }
+.curve-handle {
+  position: absolute;
+  z-index: 20;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: #4f5fd1;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  cursor: grab;
+  transform: translate(-50%, -50%);
+  touch-action: none;
+}
 .connection-line .connection-label { pointer-events: all; cursor: pointer; }
 .connection-label.fmt-active { paint-order: stroke; stroke: white; stroke-width: 4; }
 

@@ -245,6 +245,7 @@ function buildLayout() {
           };
         }),
         lineStyle: ["solid", "dashed", "dotted", "curved"].indexOf(c.lineStyle) >= 0 ? c.lineStyle : "solid",
+        curveOffset: Number.isFinite(c.curveOffset) ? c.curveOffset : 55,
         fmt: copyFmt(c.fmt)
       };
     }),

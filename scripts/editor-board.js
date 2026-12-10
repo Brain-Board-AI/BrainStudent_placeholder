@@ -320,6 +320,7 @@ function addConnection(from, to) {
     to: to,
     labels: [],
     lineStyle: "solid",
+    curveOffset: 55,
     fmt: copyFmt(NOTES_DEFAULT)
   });
 }
@@ -372,25 +373,26 @@ function makeConnectorDot(el) {
   });
 }
 
+function boundaryPoint(fromEl, toEl) {
+  const x = fromEl.offsetLeft + fromEl.offsetWidth / 2;
+  const y = fromEl.offsetTop + fromEl.offsetHeight / 2;
+  const tx = toEl.offsetLeft + toEl.offsetWidth / 2;
+  const ty = toEl.offsetTop + toEl.offsetHeight / 2;
+  const dx = tx - x;
+  const dy = ty - y;
+  if (!dx && !dy) return { x: x, y: y };
+
+  const halfWidth = fromEl.offsetWidth / 2;
+  const halfHeight = fromEl.offsetHeight / 2;
+  const scaleX = Math.abs(dx) > 0 ? halfWidth / Math.abs(dx) : Infinity;
+  const scaleY = Math.abs(dy) > 0 ? halfHeight / Math.abs(dy) : Infinity;
+  const scale = Math.min(scaleX, scaleY);
+  return { x: x + dx * scale, y: y + dy * scale };
+}
+
 function updateLines() {
   for (const line of svg.querySelectorAll(".connection-line")) line.remove();
-
-  function boundaryPoint(fromEl, toEl) {
-    const x = fromEl.offsetLeft + fromEl.offsetWidth / 2;
-    const y = fromEl.offsetTop + fromEl.offsetHeight / 2;
-    const tx = toEl.offsetLeft + toEl.offsetWidth / 2;
-    const ty = toEl.offsetTop + toEl.offsetHeight / 2;
-    const dx = tx - x;
-    const dy = ty - y;
-    if (!dx && !dy) return { x: x, y: y };
-
-    const halfWidth = fromEl.offsetWidth / 2;
-    const halfHeight = fromEl.offsetHeight / 2;
-    const scaleX = Math.abs(dx) > 0 ? halfWidth / Math.abs(dx) : Infinity;
-    const scaleY = Math.abs(dy) > 0 ? halfHeight / Math.abs(dy) : Infinity;
-    const scale = Math.min(scaleX, scaleY);
-    return { x: x + dx * scale, y: y + dy * scale };
-  }
+  for (const handle of world.querySelectorAll(".curve-handle")) handle.remove();
 
   for (const connection of connections) {
     const fromEl = getItemElement(connection.from);
@@ -414,8 +416,9 @@ function updateLines() {
       const dx = x2 - x1;
       const dy = y2 - y1;
       const length = Math.sqrt(dx * dx + dy * dy) || 1;
-      cx += -dy / length * 55;
-      cy += dx / length * 55;
+      const curveOffset = Number.isFinite(connection.curveOffset) ? connection.curveOffset : 55;
+      cx += -dy / length * curveOffset;
+      cy += dx / length * curveOffset;
       d = "M " + x1 + " " + y1 + " Q " + cx + " " + cy + " " + x2 + " " + y2;
     }
 
@@ -535,6 +538,36 @@ function updateLines() {
       });
       group.appendChild(text);
     }
+
+    if (connection.lineStyle === "curved") {
+      const handle = document.createElement("button");
+      handle.type = "button";
+      handle.classList.add("curve-handle");
+      handle.title = "Drag to adjust curve";
+      handle.setAttribute("aria-label", "Drag to adjust curve");
+      handle.style.left = (x1 + 2 * cx + x2) / 4 + "px";
+      handle.style.top = (y1 + 2 * cy + y2) / 4 + "px";
+      handle.addEventListener("pointerdown", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const length = Math.sqrt(dx * dx + dy * dy) || 1;
+        pushHistory();
+        selectedConnectionId = connection.id;
+        curveDrag = {
+          connection: connection,
+          pointerId: e.pointerId,
+          midX: (x1 + x2) / 2,
+          midY: (y1 + y2) / 2,
+          normalX: -dy / length,
+          normalY: dx / length
+        };
+        board.setPointerCapture(e.pointerId);
+        updateLines();
+      });
+      world.appendChild(handle);
+    }
     svg.appendChild(group);
   }
 
@@ -553,6 +586,33 @@ function updateLines() {
     }
   }
 }
+
+let curveDrag = null;
+
+board.addEventListener("pointermove", function (e) {
+  if (!curveDrag || e.pointerId !== curveDrag.pointerId) return;
+  const rect = board.getBoundingClientRect();
+  const x = (e.clientX - rect.left - panX) / zoom;
+  const y = (e.clientY - rect.top - panY) / zoom;
+  curveDrag.connection.curveOffset =
+    2 * ((x - curveDrag.midX) * curveDrag.normalX + (y - curveDrag.midY) * curveDrag.normalY);
+  updateLines();
+});
+
+function finishCurveDrag(e) {
+  if (!curveDrag || e.pointerId !== curveDrag.pointerId) return;
+  const connection = curveDrag.connection;
+  curveDrag = null;
+  if (board.hasPointerCapture(e.pointerId)) board.releasePointerCapture(e.pointerId);
+  const fromEl = getItemElement(connection.from);
+  const toEl = getItemElement(connection.to);
+  if (fromEl && toEl) showConnectionToolbar(connection, fromEl, toEl);
+  updateLines();
+  scheduleSave();
+}
+
+board.addEventListener("pointerup", finishCurveDrag);
+board.addEventListener("pointercancel", finishCurveDrag);
 
 document.addEventListener("keydown", function (e) {
   if (e.key === "Escape" && lassoMode) {
