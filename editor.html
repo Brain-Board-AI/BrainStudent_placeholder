@@ -63,11 +63,16 @@
     <div class="toolbar project-bar edit-only">
       <button id="saveFileBtn" class="tool-btn" title="Download this board as a file">Save project</button>
       <button id="openFileBtn" class="tool-btn" title="Open a board file you saved earlier">Open project</button>
-      <button id="newBoardBtn" class="tool-btn" title="Clear the board and start again">New board</button>
+      <button id="newBoardBtn" class="tool-btn" title="Remove all notes, images, topics and connections">Clear board</button>
       <input type="file" id="openInput" accept=".json,application/json" hidden>
       <input type="file" id="replaceInput" accept="image/*" hidden>
       <span id="saveStatus">Starting...</span>
-      <button id="lassoBtn" class="tool-btn edit-only" type="button" aria-pressed="false" title="Lasso to select multiple items">Lasso</button>
+      <button id="lassoBtn" class="tool-btn lasso-btn edit-only" type="button" aria-label="Lasso" aria-pressed="false" title="Lasso to select multiple items">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M16.5 5.2c-1.6-1.2-3.8-1.7-6.1-1.3-3.9.7-6.9 3.4-6.9 6.6s3 5.7 6.8 5.7 6.7-2.4 6.7-5.4c0-1.4-1.1-2.5-2.4-2.5s-2.2.9-2.2 2.1"/>
+          <path d="m12.4 10.4 8.3 8.4m-3.5-4.8 2-2"/>
+        </svg>
+      </button>
       <div class="format-bar disabled" id="formatBar" role="toolbar" aria-label="Text formatting">
         <span class="format-label" id="formatLabel">Click a text box to style it</span>
         <select id="fontSelect" title="Font" aria-label="Font" disabled>

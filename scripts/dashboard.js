@@ -244,6 +244,9 @@ function getContentFields(layout) {
   }
   for (const card of Array.isArray(layout.cards) ? layout.cards : []) {
     if (!card) continue;
+    if (typeof card.heading === "string" && card.heading.trim()) {
+      fields.push({ kind: "card", id: card.id, label: "Image note heading", text: card.heading });
+    }
     if (typeof card.notes === "string" && card.notes.trim()) {
       fields.push({ kind: "card", id: card.id, label: "Image notes", text: card.notes });
     }

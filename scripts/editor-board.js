@@ -832,12 +832,13 @@ openInput.addEventListener("change", async function () {
   if (!confirm("Open this file? It will replace the board in this project.")) return;
 
   restoreBoard(data, data.images);
-  if (topics.length === 0) createTopic(null, null);
   await persistAll();
 });
 
 document.getElementById("newBoardBtn").addEventListener("click", async function () {
-  if (!confirm("Clear this project's board and start again? Use Save project first if you want to keep a copy.")) return;
+  if (!confirm("Clear this project's board? This removes all notes, images, topics and connections. Use Save project first if you want to keep a copy.")) return;
+  pushHistory();
+  hideConnectionToolbar();
   loading = true;
   clearBoard();
   zoom = 1;
@@ -845,6 +846,6 @@ document.getElementById("newBoardBtn").addEventListener("click", async function 
   panY = 0;
   applyView();
   loading = false;
-  createTopic(null, null);
+  updateLines();
   await persistAll();
 });

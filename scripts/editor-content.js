@@ -539,6 +539,18 @@ function createCard(dataUrl, saved) {
   imageArea.append(img, replaceBtn, pinLayer);
   main.append(imageArea, controls);
 
+  const notesContainer = document.createElement("div");
+  notesContainer.className = "image-notes";
+
+  const heading = document.createElement("div");
+  heading.className = "note-heading image-note-heading";
+  heading.contentEditable = "true";
+  heading.dataset.placeholder = "Heading (optional)";
+  if (saved) {
+    if (saved.headingHtml) heading.innerHTML = saved.headingHtml;
+    else if (saved.heading) heading.textContent = saved.heading;
+  }
+
   const notes = document.createElement("div");
   notes.className = "notes";
   notes.contentEditable = "true";
@@ -549,22 +561,35 @@ function createCard(dataUrl, saved) {
   }
   for (const oldSlider of notes.querySelectorAll(".notes-size-slider")) oldSlider.remove();
   notes.classList.toggle("notes-empty", !notes.textContent.trim());
+
+  const headingFmt = saved ? saved.headingFmt : copyFmt(HEADING_DEFAULT);
+  setupTextBox(heading, headingFmt, "heading", true);
+  heading.addEventListener("input", function () {
+    if (heading.textContent.trim() === "") heading.innerHTML = "";
+    updateLines();
+    scheduleSave();
+  });
+  heading.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      notes.focus({ preventScroll: true });
+    }
+  });
+
   const notesSizeSlider = document.createElement("input");
   notesSizeSlider.type = "range";
   notesSizeSlider.className = "notes-size-slider";
   notesSizeSlider.title = "Resize notes section";
   notesSizeSlider.setAttribute("aria-label", "Notes section size");
   notesSizeSlider.setAttribute("contenteditable", "false");
-  notes.appendChild(notesSizeSlider);
-  notes.addEventListener("input", function (e) {
-    if (e.target === notesSizeSlider) return;
+  notes.addEventListener("input", function () {
     const empty = !notes.textContent.trim();
     notes.classList.toggle("notes-empty", empty);
-    if (empty) notes.replaceChildren(notesSizeSlider);
-    else if (!notes.contains(notesSizeSlider)) notes.appendChild(notesSizeSlider);
+    if (empty) notes.innerHTML = "";
     updateLines();
     scheduleSave();
   });
+  notesContainer.append(heading, notes, notesSizeSlider);
 
   const handle = makeResizeHandle();
 
@@ -574,7 +599,10 @@ function createCard(dataUrl, saved) {
     img: img,
     select: select,
     posSelect: posSelect,
+    headingEl: heading,
+    headingFmt: headingFmt,
     notesEl: notes,
+    notesContainerEl: notesContainer,
     notesPos: "bottom",
     dataUrl: dataUrl,
     fmt: saved ? saved.fmt : copyFmt(NOTES_DEFAULT),
@@ -663,7 +691,7 @@ function createCard(dataUrl, saved) {
 
   imageArea.appendChild(focusBtn);
   renderImagePins(card);
-  el.append(main, notes, handle, makeDeleteButton(function () { deleteCard(card); }));
+  el.append(main, notesContainer, handle, makeDeleteButton(function () { deleteCard(card); }));
   makeAddMenuButton(el, { kind: "card", id: card.id });
   world.appendChild(el);
   makeConnectorDot(el);
@@ -700,13 +728,13 @@ function syncNotesSizeControl(card) {
   const slider = card.notesSizeSlider;
 
   if (card.notesSize[dimension] == null) {
-    card.notesEl.style.flex = "";
-    card.notesEl.style.height = "";
-    card.notesEl.style.overflowY = "";
+    card.notesContainerEl.style.flex = "";
+    card.notesContainerEl.style.height = "";
+    card.notesContainerEl.style.overflowY = "";
   }
   const current = isSide
-    ? Math.round(card.notesEl.offsetWidth / Math.max(1, card.el.clientWidth) * 100)
-    : card.notesEl.offsetHeight;
+    ? Math.round(card.notesContainerEl.offsetWidth / Math.max(1, card.el.clientWidth) * 100)
+    : card.notesContainerEl.offsetHeight;
   const value = clamp(card.notesSize[dimension] == null ? current : card.notesSize[dimension], min, max);
   slider.min = String(min);
   slider.max = String(max);
@@ -716,13 +744,13 @@ function syncNotesSizeControl(card) {
 
   if (card.notesSize[dimension] != null) {
     if (isSide) {
-      card.notesEl.style.flex = "0 0 " + value + "%";
-      card.notesEl.style.height = "";
-      card.notesEl.style.overflowY = "";
+      card.notesContainerEl.style.flex = "0 0 " + value + "%";
+      card.notesContainerEl.style.height = "";
+      card.notesContainerEl.style.overflowY = "";
     } else {
-      card.notesEl.style.flex = "0 0 auto";
-      card.notesEl.style.height = value + "px";
-      card.notesEl.style.overflowY = "auto";
+      card.notesContainerEl.style.flex = "0 0 auto";
+      card.notesContainerEl.style.height = value + "px";
+      card.notesContainerEl.style.overflowY = "auto";
     }
   }
 }

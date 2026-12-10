@@ -32,6 +32,7 @@ async function init() {
   applyView();
   syncToolbar();
   let needsThumb = false;
+  let hasSavedLayout = false;
 
   try {
     await BoardStore.open();
@@ -75,6 +76,7 @@ async function init() {
       if (layout && Array.isArray(layout.topics) && Array.isArray(layout.cards)) {
         const images = await store.getImages(projectId);
         restoreBoard(layout, images);
+        hasSavedLayout = true;
         setStatus("Loaded ✓");
       } else {
         setStatus("New project");
@@ -88,7 +90,7 @@ async function init() {
     setStatus("Autosave isn't available here. Use Save project to keep a copy.");
   }
 
-  if (topics.length === 0) createTopic(null, null);
+  if (topics.length === 0 && !hasSavedLayout) createTopic(null, null);
   updateSizeLabel();
   if (needsThumb) updateThumbnail(false);
   navigateToSearchMatch();

@@ -95,7 +95,7 @@
           id: card.id,
           text: text,
           directTopicId: card.topicId,
-          heading: ""
+          heading: String(card.heading || "").trim()
         });
       }
     }
@@ -131,14 +131,31 @@
       if (choices.length) multiple.push(Object.assign({ choices: choices }, question));
     }
 
-    const headingNames = uniqueText(notes.map(function (note) { return note.heading; }));
-    for (const note of notes) {
-      const heading = String(note.heading || "").trim();
-      const body = String(note.body || "").trim();
+    const headingSources = cards.map(function (card) {
+      return {
+        kind: "card",
+        id: card.id,
+        heading: String(card.heading || "").trim(),
+        body: String(card.notes || "").trim(),
+        directTopicId: card.topicId
+      };
+    }).concat(notes.map(function (note) {
+      return {
+        kind: "note",
+        id: note.id,
+        heading: String(note.heading || "").trim(),
+        body: String(note.body || "").trim(),
+        directTopicId: note.topicId
+      };
+    }));
+    const headingNames = uniqueText(headingSources.map(function (source) { return source.heading; }));
+    for (const note of headingSources) {
+      const heading = note.heading;
+      const body = note.body;
       if (!heading || !body) continue;
-      const linked = relatedTopics("note", note.id, note.topicId);
+      const linked = relatedTopics(note.kind, note.id, note.directTopicId);
       const headingQuestion = {
-        id: "heading:" + note.id,
+        id: note.kind === "note" ? "heading:" + note.id : "heading:card:" + note.id,
         category: "heading",
         prompt: "Which heading matches this text?",
         context: body,
@@ -151,15 +168,15 @@
       multiple.push(Object.assign({ choices: choices }, headingQuestion));
     }
 
-    const flashcards = notes.filter(function (note) {
-      return String(note.heading || "").trim() && String(note.body || "").trim();
+    const flashcards = headingSources.filter(function (source) {
+      return source.heading && source.body;
     }).map(function (note) {
-      const linked = relatedTopics("note", note.id, note.topicId);
+      const linked = relatedTopics(note.kind, note.id, note.directTopicId);
       return {
-        id: "flashcard:note:" + note.id,
+        id: note.kind === "note" ? "flashcard:note:" + note.id : "flashcard:card:" + note.id,
         type: "flashcard",
-        front: String(note.heading).trim(),
-        back: String(note.body).trim(),
+        front: note.heading,
+        back: note.body,
         topicLabel: linked.length === 1 ? topicNames.get(String(linked[0].id)) : "General notes"
       };
     });
