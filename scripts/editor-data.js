@@ -184,6 +184,7 @@ function restoreBoard(data, images) {
           to: to,
           labels: labels,
           lineStyle: ["solid", "dashed", "dotted", "curved"].indexOf(raw.lineStyle) >= 0 ? raw.lineStyle : "solid",
+          arrow: ["none", "start", "end", "both"].indexOf(raw.arrow) >= 0 ? raw.arrow : "none",
           curveOffset: Number.isFinite(raw.curveOffset) ? raw.curveOffset : 55,
           fmt: cleanFmt(raw.fmt, NOTES_DEFAULT)
         });

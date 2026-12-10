@@ -287,6 +287,22 @@ function showConnectionToolbar(connection, fromEl, toEl) {
     updateLines();
   });
 
+  // NEW: arrow chooser
+  const arrowSelect = document.createElement("select");
+  arrowSelect.title = "Connection arrowheads";
+  arrowSelect.add(new Option("No arrows", "none"));
+  arrowSelect.add(new Option("Arrow at end", "end"));
+  arrowSelect.add(new Option("Arrow at start", "start"));
+  arrowSelect.add(new Option("Both ends", "both"));
+  arrowSelect.value = connection.arrow || "none";
+  arrowSelect.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+  arrowSelect.addEventListener("change", function () {
+    pushHistory();
+    connection.arrow = arrowSelect.value;
+    scheduleSave();
+    updateLines();
+  });
+
   const deleteBtn = document.createElement("button");
   deleteBtn.type = "button";
   deleteBtn.className = "connection-delete";
@@ -299,7 +315,7 @@ function showConnectionToolbar(connection, fromEl, toEl) {
     scheduleSave();
   });
 
-  toolbar.append(styleSelect, deleteBtn);
+  toolbar.append(styleSelect, arrowSelect, deleteBtn); // NEW: arrowSelect added
   world.appendChild(toolbar);
   connectionToolbar = toolbar;
   const x1 = fromEl.offsetLeft + fromEl.offsetWidth / 2;
@@ -390,6 +406,23 @@ function boundaryPoint(fromEl, toEl) {
   return { x: x + dx * scale, y: y + dy * scale };
 }
 
+function makeArrowHead(tipX, tipY, fromX, fromY, color) {
+  const angle = Math.atan2(tipY - fromY, tipX - fromX);
+  const size = 16;
+  const spread = 0.45;
+  const p1x = tipX - size * Math.cos(angle - spread);
+  const p1y = tipY - size * Math.sin(angle - spread);
+  const p2x = tipX - size * Math.cos(angle + spread);
+  const p2y = tipY - size * Math.sin(angle + spread);
+  const head = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  head.setAttribute("d", "M " + tipX + " " + tipY + " L " + p1x + " " + p1y + " L " + p2x + " " + p2y + " Z");
+  head.setAttribute("fill", color);
+  head.setAttribute("stroke", color);
+  head.setAttribute("stroke-linejoin", "round");
+  head.style.pointerEvents = "none";
+  return head;
+}
+
 function updateLines() {
   for (const line of svg.querySelectorAll(".connection-line")) line.remove();
   for (const handle of world.querySelectorAll(".curve-handle")) handle.remove();
@@ -408,6 +441,7 @@ function updateLines() {
     const y2 = end.y;
     connection.labels = Array.isArray(connection.labels) ? connection.labels : [];
     connection.lineStyle = connection.lineStyle || "solid";
+    connection.arrow = connection.arrow || "none";
 
     let d = "M " + x1 + " " + y1 + " L " + x2 + " " + y2;
     let cx = (x1 + x2) / 2;
@@ -446,6 +480,16 @@ function updateLines() {
       showConnectionToolbar(connection, fromEl, toEl);
     });
     group.append(line, hit);
+
+    // NEW: arrowheads
+    const arrowColor = selectedConnectionId === connection.id ? "#4f5fd1" : "#64748b";
+    const curved = connection.lineStyle === "curved";
+    if (connection.arrow === "end" || connection.arrow === "both") {
+      group.appendChild(makeArrowHead(x2, y2, curved ? cx : x1, curved ? cy : y1, arrowColor));
+    }
+    if (connection.arrow === "start" || connection.arrow === "both") {
+      group.appendChild(makeArrowHead(x1, y1, curved ? cx : x2, curved ? cy : y2, arrowColor));
+    }
 
     for (let labelIndex = 0; labelIndex < connection.labels.length; labelIndex++) {
       const label = connection.labels[labelIndex];
