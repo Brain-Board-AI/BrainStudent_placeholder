@@ -661,12 +661,14 @@ function renderImagePins(card) {
 }
 
 // "saved" is only used when rebuilding a saved board
-function createCard(dataUrl, saved) {
+function createCard(dataUrl, saved, options) {
   if (!saved) pushHistory();
   const id = saved ? saved.id : nextCardId++;
+  const drawingOnly = saved ? saved.drawingOnly : !!(options && options.drawingOnly);
 
   const el = document.createElement("div");
   el.className = "card image-card pos-bottom";
+  if (drawingOnly) el.classList.add("drawing-only");
 
   if (saved) {
     el.style.left = saved.left + "px";
@@ -686,7 +688,9 @@ function createCard(dataUrl, saved) {
   const replaceBtn = document.createElement("button");
   replaceBtn.className = "replace-btn";
   replaceBtn.textContent = "Replace";
-  replaceBtn.title = "Swap this picture for a different one. Your notes stay.";
+  replaceBtn.title = drawingOnly
+    ? "Swap this drawing for a different picture."
+    : "Swap this picture for a different one. Your notes stay.";
 
   const select = document.createElement("select");
   select.title = "Which topic this image belongs to";
@@ -711,7 +715,7 @@ function createCard(dataUrl, saved) {
   pinAddBtn.className = "pin-add-btn";
   pinAddBtn.textContent = "Add label";
   pinAddBtn.title = "Add a labelled point to this image";
-  controls.append(select, posSelect, pinAddBtn);
+  if (!drawingOnly) controls.append(select, posSelect, pinAddBtn);
 
   const imageArea = document.createElement("div");
   imageArea.className = "image-area";
@@ -730,7 +734,7 @@ function createCard(dataUrl, saved) {
   heading.className = "note-heading image-note-heading";
   heading.contentEditable = "true";
   heading.dataset.placeholder = "Heading (optional)";
-  if (saved) {
+  if (saved && !drawingOnly) {
     if (saved.headingHtml) heading.innerHTML = saved.headingHtml;
     else if (saved.heading) heading.textContent = saved.heading;
   }
@@ -739,7 +743,7 @@ function createCard(dataUrl, saved) {
   notes.className = "notes";
   notes.contentEditable = "true";
   notes.dataset.placeholder = "Click to add notes...";
-  if (saved) {
+  if (saved && !drawingOnly) {
     if (saved.notesHtml) notes.innerHTML = saved.notesHtml;
     else if (saved.notes) notes.textContent = saved.notes;
   }
@@ -792,7 +796,8 @@ function createCard(dataUrl, saved) {
     fmt: saved ? saved.fmt : copyFmt(NOTES_DEFAULT),
     notesSize: saved ? saved.notesSize : { stacked: null, side: null },
     notesSizeSlider: notesSizeSlider,
-    pins: saved && Array.isArray(saved.pins) ? saved.pins : [],
+    drawingOnly: drawingOnly,
+    pins: !drawingOnly && saved && Array.isArray(saved.pins) ? saved.pins : [],
     pinLayer: pinLayer,
     pendingPinLabel: null,
     topic: null
@@ -885,8 +890,9 @@ function createCard(dataUrl, saved) {
   cards.push(card);
 
   if (saved) {
-    setNotesPosition(card, saved.notesPos, false);
-    posSelect.value = saved.notesPos;
+    const notesPos = drawingOnly ? "bottom" : saved.notesPos;
+    setNotesPosition(card, notesPos, false);
+    posSelect.value = notesPos;
   } else {
     syncNotesSizeControl(card);
     // the image is stored once, here, so later saves only need the small layout data

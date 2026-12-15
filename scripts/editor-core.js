@@ -180,6 +180,12 @@ document.getElementById("backgroundColor").addEventListener("input", function ()
 
 document.addEventListener("keydown", function (e) {
   if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return;
+  if (drawingDialog.open) {
+    e.preventDefault();
+    if (e.shiftKey) redoDrawing();
+    else undoDrawing();
+    return;
+  }
   const editable = e.target.closest && e.target.closest("[contenteditable='true'], input, textarea");
   if (editable) return;
   e.preventDefault();
@@ -290,6 +296,7 @@ function buildLayout() {
       return {
         id: c.id,
         topicId: c.topic ? c.topic.id : null,
+        drawingOnly: c.drawingOnly,
         notesPos: c.notesPos,
         heading: c.headingEl.textContent,
         headingHtml: c.headingEl.innerHTML,

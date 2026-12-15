@@ -30,6 +30,7 @@
       <button id="addTopicBtn" class="edit-only">+ Add topic</button>
       <button id="addNoteBtn" class="edit-only" title="Add a free-standing note to the board">+ Add note</button>
       <button id="addImageBtn" class="edit-only" type="button">+ Add image</button>
+      <button id="addDrawingBtn" class="edit-only" type="button">+ Add drawing</button>
       <button id="howToBtn" class="how-to-btn edit-only" type="button" aria-label="Toggle how-to guides" aria-controls="howToGuides" aria-expanded="false">?</button>
       <input type="file" id="imageInput" class="edit-only" accept="image/*" multiple hidden>
       <div class="zoom-group">
@@ -171,6 +172,30 @@
     </div>
   </div>
 
+  <dialog id="drawingDialog" class="drawing-dialog" aria-labelledby="drawingDialogTitle">
+    <div class="drawing-dialog-inner">
+      <header class="drawing-dialog-header">
+        <h2 id="drawingDialogTitle">Draw</h2>
+        <button id="closeDrawingBtn" type="button" aria-label="Close drawing">×</button>
+      </header>
+      <div class="drawing-toolbar" role="toolbar" aria-label="Drawing tools">
+        <button id="drawingPencilBtn" class="drawing-tool-btn on" type="button" aria-pressed="true">Pencil</button>
+        <button id="drawingEraserBtn" class="drawing-tool-btn" type="button" aria-pressed="false">Eraser</button>
+        <button id="drawingUndoBtn" class="drawing-tool-btn" type="button" title="Undo (Command + Z)" disabled>Undo</button>
+        <button id="drawingRedoBtn" class="drawing-tool-btn" type="button" title="Redo (Command + Shift + Z)" disabled>Redo</button>
+        <label class="drawing-size-control" for="drawingSize">
+          Pencil thickness <span id="drawingSizeLabel">4 px</span>
+          <input id="drawingSize" type="range" min="1" max="40" value="4">
+        </label>
+      </div>
+      <canvas id="drawingCanvas" width="1200" height="700" aria-label="Drawing canvas"></canvas>
+      <div class="drawing-actions">
+        <button id="clearDrawingBtn" type="button">Clear drawing</button>
+        <button id="finishDrawingBtn" type="button">Finish drawing</button>
+      </div>
+    </div>
+  </dialog>
+
   <div id="notFound" style="display: none;">
     <h1>Project not found</h1>
     <p>This project isn't in this browser. It may have been deleted, or it was created at a different web address.</p>
@@ -183,6 +208,7 @@
   <script src="scripts/editor-format.js"></script>
   <script src="scripts/editor-data.js"></script>
   <script src="scripts/editor-content.js"></script>
+  <script src="scripts/editor-drawing.js"></script>
   <script src="scripts/editor-topic-info.js"></script>
   <script src="scripts/editor-board.js"></script>
   <script src="scripts/editor-templates.js"></script>

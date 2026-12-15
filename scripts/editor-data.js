@@ -153,6 +153,7 @@ function cleanCard(s) {
   return {
     id: num(s.id, 0),
     topicId: s.topicId == null ? null : num(s.topicId, null),
+    drawingOnly: s.drawingOnly === true,
     notesPos: POSITIONS.indexOf(s.notesPos) >= 0 ? s.notesPos : "bottom",
     left: num(s.left, 0),
     top: num(s.top, 0),

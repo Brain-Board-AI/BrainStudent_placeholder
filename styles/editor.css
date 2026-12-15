@@ -54,6 +54,16 @@ h1 { margin-top: 0; }
   cursor: pointer;
 }
 #addImageBtn:hover { background: #7540b5; }
+#addDrawingBtn {
+  padding: 8px 14px;
+  border: none;
+  border-radius: 8px;
+  background: #674191;
+  color: white;
+  font-size: 14px;
+  cursor: pointer;
+}
+#addDrawingBtn:hover { background: #543475; }
 .how-to-btn {
   width: 34px;
   height: 34px;
@@ -491,6 +501,8 @@ body.study-mode .progress-map-panel { display: none !important; }
 
 /* ---------- image cards: the notes can sit bottom, top, left or right ---------- */
 .image-card { display: flex; }
+.drawing-only .controls,
+.drawing-only .image-notes { display: none; }
 .pos-bottom { flex-direction: column; }
 .pos-top { flex-direction: column-reverse; }
 .pos-right { flex-direction: row; }
@@ -885,3 +897,88 @@ body[data-kind='mindmap'] .topic.shape-ellipse .topic-text { padding: 14px 26px;
 .mm-theme { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; font-size: 12px; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; cursor: pointer; }
 .mm-theme-strip { display: flex; width: 100%; height: 12px; border-radius: 6px; overflow: hidden; }
 .mm-theme-strip span { flex: 1; }
+
+.drawing-dialog {
+  width: min(920px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100vh - 32px);
+  padding: 0;
+  border: 1px solid #c5cbe0;
+  border-radius: 12px;
+  background: #f8f9fd;
+  color: #222;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, .3);
+}
+.drawing-dialog::backdrop { background: rgba(15, 23, 42, .55); }
+.drawing-dialog-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+}
+.drawing-dialog-header,
+.drawing-toolbar,
+.drawing-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.drawing-dialog-header { justify-content: space-between; }
+.drawing-dialog-header h2 { margin: 0; font-size: 20px; }
+.drawing-dialog-header button {
+  width: 32px;
+  height: 32px;
+  border: 1px solid #c5cbe0;
+  border-radius: 7px;
+  background: white;
+  color: #334155;
+  font-size: 22px;
+  cursor: pointer;
+}
+.drawing-toolbar { flex-wrap: wrap; }
+.drawing-tool-btn,
+.drawing-actions button {
+  padding: 7px 11px;
+  border: 1px solid #c5cbe0;
+  border-radius: 7px;
+  background: white;
+  color: #334155;
+  font-size: 13px;
+  cursor: pointer;
+}
+.drawing-tool-btn.on {
+  border-color: #4f5fd1;
+  background: #eef0fa;
+  color: #4f5fd1;
+}
+.drawing-size-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  font-size: 13px;
+  color: #475569;
+}
+.drawing-size-control input { width: 150px; }
+#drawingCanvas {
+  display: block;
+  width: 100%;
+  max-height: 65vh;
+  border: 1px solid #aeb8cc;
+  border-radius: 6px;
+  background: white;
+  cursor: crosshair;
+  touch-action: none;
+}
+.drawing-actions { justify-content: space-between; }
+#finishDrawingBtn {
+  border-color: #4f5fd1;
+  background: #4f5fd1;
+  color: white;
+}
+#finishDrawingBtn:hover { background: #3f4ec0; }
+@media (max-width: 600px) {
+  .drawing-dialog-inner { padding: 12px; }
+  .drawing-size-control { margin-left: 0; }
+  .drawing-size-control input { width: 110px; }
+}
