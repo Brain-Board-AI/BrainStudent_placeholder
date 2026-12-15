@@ -131,6 +131,8 @@ function replaceCardImage(card, dataUrl) {
   pushHistory();
   card.dataUrl = dataUrl;
   card.img.src = dataUrl;
+  card.pins = [];
+  renderImagePins(card);
   lastThumbSig = null; // the layout can look identical, so make sure the dashboard preview redraws
   if (canSave) {
     store.setImage(projectId, card.id, dataUrl).catch(function (err) {
