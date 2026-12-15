@@ -413,6 +413,32 @@ function boundaryPoint(fromEl, toEl) {
   return { x: x + dx * scale, y: y + dy * scale };
 }
 
+function moveArrowTipClearOfImageAddButton(itemEl, tipX, tipY, fromX, fromY) {
+  if (!itemEl.classList.contains("image-card")) return { x: tipX, y: tipY };
+  const button = itemEl.querySelector(".add-child-btn");
+  if (!button) return { x: tipX, y: tipY };
+
+  const centerX = itemEl.offsetLeft + button.offsetLeft + button.offsetWidth / 2;
+  const centerY = itemEl.offsetTop + button.offsetTop;
+  const radius = Math.min(button.offsetWidth, button.offsetHeight) / 2;
+  const rx = tipX - centerX;
+  const ry = tipY - centerY;
+  const radiusSquared = radius * radius;
+  const offsetSquared = rx * rx + ry * ry;
+  if (offsetSquared >= radiusSquared) return { x: tipX, y: tipY };
+
+  const dx = tipX - fromX;
+  const dy = tipY - fromY;
+  const length = Math.sqrt(dx * dx + dy * dy);
+  if (!length) return { x: tipX, y: tipY };
+
+  const ux = dx / length;
+  const uy = dy / length;
+  const projection = rx * ux + ry * uy;
+  const distance = projection + Math.sqrt(projection * projection + radiusSquared - offsetSquared);
+  return { x: tipX - ux * distance, y: tipY - uy * distance };
+}
+
 function makeArrowHead(tipX, tipY, fromX, fromY, color) {
   const angle = Math.atan2(tipY - fromY, tipX - fromX);
   const size = 16;
@@ -492,10 +518,16 @@ function updateLines() {
     const arrowColor = selectedConnectionId === connection.id ? "#4f5fd1" : "#64748b";
     const curved = connection.lineStyle === "curved";
     if (connection.arrow === "end" || connection.arrow === "both") {
-      group.appendChild(makeArrowHead(x2, y2, curved ? cx : x1, curved ? cy : y1, arrowColor));
+      const tip = moveArrowTipClearOfImageAddButton(
+        toEl, x2, y2, curved ? cx : x1, curved ? cy : y1
+      );
+      group.appendChild(makeArrowHead(tip.x, tip.y, curved ? cx : x1, curved ? cy : y1, arrowColor));
     }
     if (connection.arrow === "start" || connection.arrow === "both") {
-      group.appendChild(makeArrowHead(x1, y1, curved ? cx : x2, curved ? cy : y2, arrowColor));
+      const tip = moveArrowTipClearOfImageAddButton(
+        fromEl, x1, y1, curved ? cx : x2, curved ? cy : y2
+      );
+      group.appendChild(makeArrowHead(tip.x, tip.y, curved ? cx : x2, curved ? cy : y2, arrowColor));
     }
 
     for (let labelIndex = 0; labelIndex < connection.labels.length; labelIndex++) {
