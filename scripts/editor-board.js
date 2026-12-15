@@ -413,8 +413,7 @@ function boundaryPoint(fromEl, toEl) {
   return { x: x + dx * scale, y: y + dy * scale };
 }
 
-function moveArrowTipClearOfImageAddButton(itemEl, tipX, tipY, fromX, fromY) {
-  if (!itemEl.classList.contains("image-card")) return { x: tipX, y: tipY };
+function moveArrowTipClearOfAddButton(itemEl, tipX, tipY, fromX, fromY) {
   const button = itemEl.querySelector(".add-child-btn");
   if (!button) return { x: tipX, y: tipY };
 
@@ -518,13 +517,13 @@ function updateLines() {
     const arrowColor = selectedConnectionId === connection.id ? "#4f5fd1" : "#64748b";
     const curved = connection.lineStyle === "curved";
     if (connection.arrow === "end" || connection.arrow === "both") {
-      const tip = moveArrowTipClearOfImageAddButton(
+      const tip = moveArrowTipClearOfAddButton(
         toEl, x2, y2, curved ? cx : x1, curved ? cy : y1
       );
       group.appendChild(makeArrowHead(tip.x, tip.y, curved ? cx : x1, curved ? cy : y1, arrowColor));
     }
     if (connection.arrow === "start" || connection.arrow === "both") {
-      const tip = moveArrowTipClearOfImageAddButton(
+      const tip = moveArrowTipClearOfAddButton(
         fromEl, x1, y1, curved ? cx : x2, curved ? cy : y2
       );
       group.appendChild(makeArrowHead(tip.x, tip.y, curved ? cx : x2, curved ? cy : y2, arrowColor));
