@@ -37,11 +37,16 @@ const DEFAULT_NAME = "Untitled project";
 const THUMB_W = 480;           // size of the preview picture shown on the dashboard
 const THUMB_H = 300;
 
-// the three fonts on offer. These are on every Mac and Windows computer, so nothing needs downloading.
+// Font stacks use local system fonts with generic fallbacks, so nothing needs downloading.
 const FONTS = {
-  sans:  { css: "Arial, Helvetica, sans-serif" },
-  serif: { css: "Georgia, \"Times New Roman\", serif" },
-  mono:  { css: "\"Courier New\", Courier, monospace" }
+  sans:      { css: "Arial, Helvetica, sans-serif" },
+  serif:     { css: "Georgia, \"Times New Roman\", serif" },
+  mono:      { css: "\"Courier New\", Courier, monospace" },
+  verdana:   { css: "Verdana, Geneva, sans-serif" },
+  trebuchet: { css: "\"Trebuchet MS\", Helvetica, sans-serif" },
+  tahoma:    { css: "Tahoma, Geneva, sans-serif" },
+  palatino:  { css: "\"Palatino Linotype\", \"Book Antiqua\", Palatino, serif" },
+  impact:    { css: "Impact, \"Arial Narrow\", sans-serif" }
 };
 const FONT_KEYS = Object.keys(FONTS);
 const MIN_TEXT = 8;
