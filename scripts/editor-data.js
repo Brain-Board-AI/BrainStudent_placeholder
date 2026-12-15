@@ -311,6 +311,8 @@ function restoreBoard(data, images, topicAssets) {
           to: to,
           labels: labels,
           lineStyle: ["solid", "dashed", "dotted", "curved"].indexOf(raw.lineStyle) >= 0 ? raw.lineStyle : "solid",
+          lineWidth: Number.isFinite(raw.lineWidth) ? clamp(Math.round(raw.lineWidth), 1, 6) : 3,
+          lineColor: /^#[0-9a-f]{6}$/i.test(raw.lineColor || "") ? raw.lineColor : "#64748b",
           arrow: ["none", "start", "end", "both"].indexOf(raw.arrow) >= 0 ? raw.arrow : "none",
           curveOffset: Number.isFinite(raw.curveOffset) ? raw.curveOffset : 55,
           fmt: cleanFmt(raw.fmt, NOTES_DEFAULT)

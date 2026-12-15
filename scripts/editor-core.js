@@ -251,6 +251,8 @@ function buildLayout() {
           };
         }),
         lineStyle: ["solid", "dashed", "dotted", "curved"].indexOf(c.lineStyle) >= 0 ? c.lineStyle : "solid",
+        lineWidth: Number.isFinite(c.lineWidth) ? clamp(Math.round(c.lineWidth), 1, 6) : 3,
+        lineColor: /^#[0-9a-f]{6}$/i.test(c.lineColor || "") ? c.lineColor : "#64748b",
         arrow: ["none", "start", "end", "both"].indexOf(c.arrow) >= 0 ? c.arrow : "none",
         curveOffset: Number.isFinite(c.curveOffset) ? c.curveOffset : 55,
         fmt: copyFmt(c.fmt)

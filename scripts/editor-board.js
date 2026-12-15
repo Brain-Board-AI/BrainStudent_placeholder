@@ -310,6 +310,43 @@ function showConnectionToolbar(connection, fromEl, toEl) {
     updateLines();
   });
 
+  if (document.body.dataset.kind === "mindmap") {
+    const lineWidthSelect = document.createElement("select");
+    lineWidthSelect.title = "Connection line thickness";
+    lineWidthSelect.setAttribute("aria-label", "Connection line thickness");
+    for (let width = 1; width <= 6; width++) {
+      lineWidthSelect.add(new Option(width + " px", String(width)));
+    }
+    lineWidthSelect.value = String(
+      Number.isFinite(connection.lineWidth) ? clamp(Math.round(connection.lineWidth), 1, 6) : 3
+    );
+    lineWidthSelect.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+    lineWidthSelect.addEventListener("change", function () {
+      pushHistory();
+      connection.lineWidth = Number(lineWidthSelect.value);
+      scheduleSave();
+      updateLines();
+    });
+
+    const lineColorInput = document.createElement("input");
+    lineColorInput.type = "color";
+    lineColorInput.className = "connection-color";
+    lineColorInput.title = "Connection line colour";
+    lineColorInput.setAttribute("aria-label", "Connection line colour");
+    lineColorInput.value = /^#[0-9a-f]{6}$/i.test(connection.lineColor || "")
+      ? connection.lineColor
+      : "#64748b";
+    lineColorInput.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+    lineColorInput.addEventListener("change", function () {
+      pushHistory();
+      connection.lineColor = lineColorInput.value;
+      scheduleSave();
+      updateLines();
+    });
+
+    toolbar.append(lineWidthSelect, lineColorInput);
+  }
+
   const deleteBtn = document.createElement("button");
   deleteBtn.type = "button";
   deleteBtn.className = "connection-delete";
@@ -322,7 +359,7 @@ function showConnectionToolbar(connection, fromEl, toEl) {
     scheduleSave();
   });
 
-  toolbar.append(styleSelect, arrowSelect, deleteBtn); // NEW: arrowSelect added
+  toolbar.append(styleSelect, arrowSelect, deleteBtn);
   world.appendChild(toolbar);
   connectionToolbar = toolbar;
   const x1 = fromEl.offsetLeft + fromEl.offsetWidth / 2;
@@ -343,6 +380,8 @@ function addConnection(from, to) {
     to: to,
     labels: [],
     lineStyle: "solid",
+    lineWidth: 3,
+    lineColor: "#64748b",
     curveOffset: 55,
     fmt: copyFmt(NOTES_DEFAULT)
   });
@@ -413,19 +452,11 @@ function boundaryPoint(fromEl, toEl) {
   return { x: x + dx * scale, y: y + dy * scale };
 }
 
-function moveArrowTipClearOfAddButton(itemEl, tipX, tipY, fromX, fromY) {
-  const button = itemEl.querySelector(".add-child-btn");
-  if (!button) return { x: tipX, y: tipY };
-
-  const centerX = itemEl.offsetLeft + button.offsetLeft + button.offsetWidth / 2;
-  const centerY = itemEl.offsetTop + button.offsetTop;
-  const radius = Math.min(button.offsetWidth, button.offsetHeight) / 2;
-  const rx = tipX - centerX;
-  const ry = tipY - centerY;
-  const radiusSquared = radius * radius;
-  const offsetSquared = rx * rx + ry * ry;
-  if (offsetSquared >= radiusSquared) return { x: tipX, y: tipY };
-
+function moveArrowTipClearOfControls(itemEl, tipX, tipY, fromX, fromY) {
+  const controls = itemEl.querySelectorAll(
+    ".add-child-btn, .topic-info-btn, .delete-btn, .focus-topic-btn"
+  );
+  if (!controls.length) return { x: tipX, y: tipY };
   const dx = tipX - fromX;
   const dy = tipY - fromY;
   const length = Math.sqrt(dx * dx + dy * dy);
@@ -433,14 +464,38 @@ function moveArrowTipClearOfAddButton(itemEl, tipX, tipY, fromX, fromY) {
 
   const ux = dx / length;
   const uy = dy / length;
-  const projection = rx * ux + ry * uy;
-  const distance = projection + Math.sqrt(projection * projection + radiusSquared - offsetSquared);
-  return { x: tipX - ux * distance, y: tipY - uy * distance };
+  const itemRect = itemEl.getBoundingClientRect();
+  const scaleX = itemRect.width / itemEl.offsetWidth;
+  const scaleY = itemRect.height / itemEl.offsetHeight;
+  if (!scaleX || !scaleY) return { x: tipX, y: tipY };
+
+  for (let pass = 0; pass < controls.length; pass++) {
+    let moved = false;
+    for (const control of controls) {
+      const rect = control.getBoundingClientRect();
+      const centerX = itemEl.offsetLeft + (rect.left + rect.width / 2 - itemRect.left) / scaleX;
+      const centerY = itemEl.offsetTop + (rect.top + rect.height / 2 - itemRect.top) / scaleY;
+      const radius = Math.min(rect.width / scaleX, rect.height / scaleY) / 2;
+      const rx = tipX - centerX;
+      const ry = tipY - centerY;
+      const radiusSquared = radius * radius;
+      const offsetSquared = rx * rx + ry * ry;
+      if (offsetSquared >= radiusSquared) continue;
+
+      const projection = rx * ux + ry * uy;
+      const distance = projection + Math.sqrt(projection * projection + radiusSquared - offsetSquared);
+      tipX -= ux * distance;
+      tipY -= uy * distance;
+      moved = true;
+    }
+    if (!moved) break;
+  }
+  return { x: tipX, y: tipY };
 }
 
-function makeArrowHead(tipX, tipY, fromX, fromY, color) {
+function makeArrowHead(tipX, tipY, fromX, fromY, color, size) {
   const angle = Math.atan2(tipY - fromY, tipX - fromX);
-  const size = 16;
+  size = Number.isFinite(size) ? size : 16;
   const spread = 0.45;
   const p1x = tipX - size * Math.cos(angle - spread);
   const p1y = tipY - size * Math.sin(angle - spread);
@@ -491,8 +546,21 @@ function updateLines() {
     const line = document.createElementNS("http://www.w3.org/2000/svg", "path");
     line.classList.add("connection-visible");
     line.setAttribute("d", d);
-    line.setAttribute("stroke", selectedConnectionId === connection.id ? "#4f5fd1" : "#64748b");
-    line.setAttribute("stroke-width", selectedConnectionId === connection.id ? "5" : "3");
+    const isMindMap = document.body.dataset.kind === "mindmap";
+    const isSelected = selectedConnectionId === connection.id;
+    const lineWidth = isMindMap
+      ? Number.isFinite(connection.lineWidth) ? clamp(Math.round(connection.lineWidth), 1, 6) : 3
+      : isSelected ? 5 : 3;
+    const defaultColor = isSelected && !isMindMap ? "#4f5fd1" : "#64748b";
+    const lineColor = isMindMap && /^#[0-9a-f]{6}$/i.test(connection.lineColor || "")
+      ? connection.lineColor
+      : defaultColor;
+    line.setAttribute("stroke", lineColor);
+    line.setAttribute("stroke-width", lineWidth);
+    if (isMindMap) {
+      line.style.strokeWidth = String(lineWidth);
+      if (isSelected) group.classList.add("connection-selected");
+    }
     line.setAttribute("stroke-linecap", "round");
     line.setAttribute("fill", "none");
     if (connection.lineStyle === "dashed") line.setAttribute("stroke-dasharray", "12 8");
@@ -514,19 +582,24 @@ function updateLines() {
     group.append(line, hit);
 
     // NEW: arrowheads
-    const arrowColor = selectedConnectionId === connection.id ? "#4f5fd1" : "#64748b";
+    const arrowColor = lineColor;
+    const arrowSize = isMindMap ? 16 * Math.sqrt(lineWidth / 3) : 16;
     const curved = connection.lineStyle === "curved";
     if (connection.arrow === "end" || connection.arrow === "both") {
-      const tip = moveArrowTipClearOfAddButton(
+      const tip = moveArrowTipClearOfControls(
         toEl, x2, y2, curved ? cx : x1, curved ? cy : y1
       );
-      group.appendChild(makeArrowHead(tip.x, tip.y, curved ? cx : x1, curved ? cy : y1, arrowColor));
+      group.appendChild(makeArrowHead(
+        tip.x, tip.y, curved ? cx : x1, curved ? cy : y1, arrowColor, arrowSize
+      ));
     }
     if (connection.arrow === "start" || connection.arrow === "both") {
-      const tip = moveArrowTipClearOfAddButton(
+      const tip = moveArrowTipClearOfControls(
         fromEl, x1, y1, curved ? cx : x2, curved ? cy : y2
       );
-      group.appendChild(makeArrowHead(tip.x, tip.y, curved ? cx : x2, curved ? cy : y2, arrowColor));
+      group.appendChild(makeArrowHead(
+        tip.x, tip.y, curved ? cx : x2, curved ? cy : y2, arrowColor, arrowSize
+      ));
     }
 
     for (let labelIndex = 0; labelIndex < connection.labels.length; labelIndex++) {

@@ -22,6 +22,7 @@
       console.warn("Couldn't read the project type.", err);
     }
     document.body.dataset.kind = kind;
+    if (typeof updateLines === "function") updateLines();
   }
 
   showKind();

@@ -453,6 +453,16 @@ body.study-mode .progress-map-panel { display: none !important; }
   font-size: 12px;
   cursor: pointer;
 }
+.connection-toolbar .connection-color {
+  box-sizing: border-box;
+  width: 32px;
+  height: 28px;
+  padding: 2px;
+  border: 1px solid #c5cbe0;
+  border-radius: 6px;
+  background: white;
+  cursor: pointer;
+}
 .connection-toolbar .connection-delete {
   border-color: #d64545;
   color: #d64545;

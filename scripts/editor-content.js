@@ -324,6 +324,26 @@ function applyTheme(colours) {
     t.color = colourOf(t, 0);
     applyTopicColor(t);
   }
+  function topicFor(ref) {
+    if (!ref) return null;
+    if (ref.kind === "topic") {
+      return topics.find(function (topic) { return topic.id === ref.id; }) || null;
+    }
+    if (ref.kind === "card") {
+      const card = cards.find(function (item) { return item.id === ref.id; });
+      return card ? card.topic : null;
+    }
+    if (ref.kind === "note") {
+      const note = textNotes.find(function (item) { return item.id === ref.id; });
+      return note ? note.topic : null;
+    }
+    return null;
+  }
+  connections.forEach(function (connection, index) {
+    const topic = topicFor(connection.to) || topicFor(connection.from);
+    connection.lineColor = topic ? topic.color : colours[index % colours.length];
+  });
+  updateLines();
   scheduleSave();
 }
 
