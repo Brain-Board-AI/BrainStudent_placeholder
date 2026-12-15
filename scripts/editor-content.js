@@ -570,8 +570,9 @@ function applyTopicColor(topic) {
   updateLines();
 }
 
-function deleteTopic(topic) {
-  pushHistory();
+function deleteTopic(topic, skipHistory) {
+  if (!topic) return;
+  if (!skipHistory) pushHistory();
   if (typeof removeTopicInfoAssets === "function") removeTopicInfoAssets(topic.id);
   if (typeof closeTopicInfo === "function") closeTopicInfo(topic.id);
   for (let i = connections.length - 1; i >= 0; i--) {
@@ -952,8 +953,9 @@ function setNotesPosition(card, pos, adjustWidth) {
   scheduleSave();
 }
 
-function deleteCard(card) {
-  pushHistory();
+function deleteCard(card, skipHistory) {
+  if (!card) return;
+  if (!skipHistory) pushHistory();
   forgetPendingBoardLink("card", card.id);
   for (let i = connections.length - 1; i >= 0; i--) {
     if ((connections[i].from.kind === "card" && connections[i].from.id === card.id) ||
@@ -1090,8 +1092,9 @@ function createTextNote(saved, connectedFrom) {
   return note;
 }
 
-function deleteTextNote(note) {
-  pushHistory();
+function deleteTextNote(note, skipHistory) {
+  if (!note) return;
+  if (!skipHistory) pushHistory();
   forgetPendingBoardLink("note", note.id);
   for (let i = connections.length - 1; i >= 0; i--) {
     if ((connections[i].from.kind === "note" && connections[i].from.id === note.id) ||

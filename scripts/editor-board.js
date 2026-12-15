@@ -46,6 +46,7 @@ const lassoTrail = document.getElementById("lassoTrail");
 let lassoMode = false;
 let lassoPointerId = null;
 let lassoPoints = [];
+let activeBoardItem = null;
 
 function setLassoMode(enabled) {
   lassoMode = enabled;
@@ -96,6 +97,7 @@ function beginLasso(e) {
   e.preventDefault();
   e.stopImmediatePropagation();
   if (activeEl) setActive(null);
+  activeBoardItem = null;
   lassoPointerId = e.pointerId;
   lassoPoints = [lassoPoint(e)];
   lassoOverlay.removeAttribute("hidden");
@@ -159,6 +161,11 @@ board.addEventListener("pointerdown", beginLasso, true);
 board.addEventListener("pointermove", updateLasso);
 board.addEventListener("pointerup", finishLasso);
 board.addEventListener("pointercancel", cancelLasso);
+board.addEventListener("pointerdown", function (e) {
+  const item = e.target.closest ? e.target.closest(".topic, .image-card, .note-card") : null;
+  if (selectedItems.size && item && !selectedItems.has(item)) clearLassoSelection();
+  activeBoardItem = item;
+}, true);
 document.getElementById("studyBtn").addEventListener("click", function () {
   if (lassoMode || selectedItems.size) {
     cancelLasso();
@@ -664,8 +671,29 @@ document.addEventListener("keydown", function (e) {
     cancelLasso();
     return;
   }
-  if ((e.key === "Delete" || e.key === "Backspace") && selectedConnectionId !== null) {
-    if (e.target.closest && e.target.closest("[contenteditable='true'], input, textarea")) return;
+  if (e.key !== "Delete" && e.key !== "Backspace") return;
+  if (e.target.closest && e.target.closest("[contenteditable='true'], input, textarea, select")) return;
+
+  const targets = selectedItems.size
+    ? Array.from(selectedItems)
+    : activeBoardItem ? [activeBoardItem] : [];
+  const refs = targets.filter(function (item) { return item.isConnected; })
+    .map(getItemRef)
+    .filter(Boolean);
+  if (refs.length) {
+    e.preventDefault();
+    pushHistory();
+    for (const ref of refs) {
+      if (ref.kind === "topic") deleteTopic(topics.find(function (item) { return item.id === ref.id; }), true);
+      else if (ref.kind === "card") deleteCard(cards.find(function (item) { return item.id === ref.id; }), true);
+      else if (ref.kind === "note") deleteTextNote(textNotes.find(function (item) { return item.id === ref.id; }), true);
+    }
+    activeBoardItem = null;
+    clearLassoSelection();
+    return;
+  }
+
+  if (selectedConnectionId !== null) {
     e.preventDefault();
     pushHistory();
     const connection = connections.find(function (c) { return c.id === selectedConnectionId; });
